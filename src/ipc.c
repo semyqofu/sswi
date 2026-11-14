@@ -1,0 +1,205 @@
+#include "ipc.h"
+#include "layer.h"
+#include "tray.h"
+#include "config.h"
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <fcntl.h>
+#include <errno.h>
+
+static int s_server_fd = -1;
+static char s_socket_path[512] = {0};
+static guint s_io_watch_id = 0;
+
+static const char* get_socket_path(void) {
+    if (s_socket_path[0] != '\0') return s_socket_path;
+    const char *runtime_dir = g_get_user_runtime_dir();
+    if (!runtime_dir || runtime_dir[0] == '\0') {
+        runtime_dir = g_get_user_cache_dir();
+    }
+    g_snprintf(s_socket_path, sizeof(s_socket_path), "%s/sswi.sock", runtime_dir);
+    return s_socket_path;
+}
+
+static void handle_client_command(int client_fd, const char *cmd) {
+    char response[256] = "OK\n";
+    if (strncmp(cmd, "TRACTOR", 7) == 0) {
+        layer_manager_trigger_action("tractor");
+        g_snprintf(response, sizeof(response), "OK: Tractor dispatched across screens\n");
+    } else if (strncmp(cmd, "TOGGLE", 6) == 0) {
+        bool new_state = !g_config.enabled;
+        layer_manager_set_enabled(new_state);
+        tray_update_ui();
+        config_save(&g_config);
+        g_snprintf(response, sizeof(response), "OK: Snowfall %s\n", new_state ? "enabled" : "paused");
+    } else if (strncmp(cmd, "ENABLE", 6) == 0) {
+        layer_manager_set_enabled(true);
+        tray_update_ui();
+        config_save(&g_config);
+        g_snprintf(response, sizeof(response), "OK: Snowfall enabled\n");
+    } else if (strncmp(cmd, "DISABLE", 7) == 0) {
+        layer_manager_set_enabled(false);
+        tray_update_ui();
+        config_save(&g_config);
+        g_snprintf(response, sizeof(response), "OK: Snowfall paused (0.0%% CPU)\n");
+    } else if (strncmp(cmd, "CLEAR", 5) == 0) {
+        layer_manager_trigger_action("clear");
+        g_snprintf(response, sizeof(response), "OK: Snow drifts cleared from bar\n");
+    } else if (strncmp(cmd, "STATUS", 6) == 0) {
+        g_snprintf(response, sizeof(response),
+            "Season: %s | Enabled: %s | Density: %d (%d flakes) | Wind: %.2f | Accumulation: %s\n",
+            g_config.season, g_config.enabled ? "yes" : "no",
+            g_config.density, g_config.max_flakes,
+            g_config.wind, g_config.snow_accumulation ? "on" : "off");
+    } else if (strncmp(cmd, "QUIT", 4) == 0) {
+        g_snprintf(response, sizeof(response), "OK: Shutting down SSWI daemon\n");
+        write(client_fd, response, strlen(response));
+        close(client_fd);
+        gtk_main_quit();
+        return;
+    } else if (strncmp(cmd, "DENSITY:", 8) == 0) {
+        int d = atoi(cmd + 8);
+        config_apply_density(&g_config, d);
+        config_save(&g_config);
+        g_snprintf(response, sizeof(response), "OK: Density set to %d (%d flakes)\n", d, g_config.max_flakes);
+    } else if (strncmp(cmd, "WIND:", 5) == 0) {
+        float w = (float)atof(cmd + 5);
+        g_config.wind = w;
+        config_save(&g_config);
+        g_snprintf(response, sizeof(response), "OK: Wind set to %.2f\n", w);
+    } else if (strncmp(cmd, "FPS:", 4) == 0) {
+        int f = atoi(cmd + 4);
+        if (f < 15) f = 15;
+        if (f > 120) f = 120;
+        g_config.target_fps = f;
+        config_save(&g_config);
+        g_snprintf(response, sizeof(response), "OK: Target FPS set to %d\n", f);
+    } else {
+        g_snprintf(response, sizeof(response), "ERR: Unknown command '%s'\n", cmd);
+    }
+
+    write(client_fd, response, strlen(response));
+    close(client_fd);
+}
+
+static gboolean on_socket_incoming(GIOChannel *source, GIOCondition condition, gpointer user_data) {
+    if (condition & (G_IO_ERR | G_IO_HUP)) return G_SOURCE_REMOVE;
+
+    int client_fd = accept(s_server_fd, NULL, NULL);
+    if (client_fd < 0) return G_SOURCE_CONTINUE;
+
+    char buf[512] = {0};
+    ssize_t n = read(client_fd, buf, sizeof(buf) - 1);
+    if (n > 0) {
+        buf[n] = '\0';
+        // Trim newline
+        char *nl = strchr(buf, '\n');
+        if (nl) *nl = '\0';
+        char *cr = strchr(buf, '\r');
+        if (cr) *cr = '\0';
+
+        handle_client_command(client_fd, buf);
+    } else {
+        close(client_fd);
+    }
+
+    return G_SOURCE_CONTINUE;
+}
+
+bool ipc_server_init(void) {
+    const char *path = get_socket_path();
+
+    // Check if an existing server is running
+    int test_fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    if (test_fd >= 0) {
+        struct sockaddr_un addr;
+        memset(&addr, 0, sizeof(addr));
+        addr.sun_family = AF_UNIX;
+        g_strlcpy(addr.sun_path, path, sizeof(addr.sun_path));
+        if (connect(test_fd, (struct sockaddr*)&addr, sizeof(addr)) == 0) {
+            close(test_fd);
+            // An instance is already running!
+            return false;
+        }
+        close(test_fd);
+    }
+
+    // Remove stale socket file if it exists
+    unlink(path);
+
+    s_server_fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    if (s_server_fd < 0) {
+        SSWI_ERROR("Failed to create IPC socket: %s", strerror(errno));
+        return false;
+    }
+
+    // Set non-blocking
+    int flags = fcntl(s_server_fd, F_GETFL, 0);
+    fcntl(s_server_fd, F_SETFL, flags | O_NONBLOCK);
+
+    struct sockaddr_un addr;
+    memset(&addr, 0, sizeof(addr));
+    addr.sun_family = AF_UNIX;
+    g_strlcpy(addr.sun_path, path, sizeof(addr.sun_path));
+
+    if (bind(s_server_fd, (struct sockaddr*)&addr, sizeof(addr)) < 0) {
+        SSWI_ERROR("Failed to bind IPC socket to %s: %s", path, strerror(errno));
+        close(s_server_fd);
+        s_server_fd = -1;
+        return false;
+    }
+
+    if (listen(s_server_fd, 8) < 0) {
+        SSWI_ERROR("Failed to listen on IPC socket: %s", strerror(errno));
+        close(s_server_fd);
+        s_server_fd = -1;
+        return false;
+    }
+
+    GIOChannel *channel = g_io_channel_unix_new(s_server_fd);
+    s_io_watch_id = g_io_add_watch(channel, G_IO_IN | G_IO_ERR | G_IO_HUP, on_socket_incoming, NULL);
+    g_io_channel_unref(channel);
+
+    SSWI_LOG("IPC server listening on %s", path);
+    return true;
+}
+
+void ipc_server_shutdown(void) {
+    if (s_io_watch_id > 0) {
+        g_source_remove(s_io_watch_id);
+        s_io_watch_id = 0;
+    }
+    if (s_server_fd >= 0) {
+        close(s_server_fd);
+        s_server_fd = -1;
+    }
+    unlink(get_socket_path());
+}
+
+bool ipc_send_command(const char *cmd, char *response_buf, size_t response_len) {
+    const char *path = get_socket_path();
+    int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    if (fd < 0) return false;
+
+    struct sockaddr_un addr;
+    memset(&addr, 0, sizeof(addr));
+    addr.sun_family = AF_UNIX;
+    g_strlcpy(addr.sun_path, path, sizeof(addr.sun_path));
+
+    if (connect(fd, (struct sockaddr*)&addr, sizeof(addr)) < 0) {
+        close(fd);
+        return false;
+    }
+
+    char send_buf[256];
+    g_snprintf(send_buf, sizeof(send_buf), "%s\n", cmd);
+    write(fd, send_buf, strlen(send_buf));
+
+    if (response_buf && response_len > 0) {
+        memset(response_buf, 0, response_len);
+        read(fd, response_buf, response_len - 1);
+    }
+
+    close(fd);
+    return true;
+}

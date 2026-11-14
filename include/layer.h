@@ -1,0 +1,33 @@
+#ifndef SSWI_LAYER_H
+#define SSWI_LAYER_H
+
+#include "common.h"
+#include "season.h"
+
+typedef struct {
+    GtkWidget *window;
+    GtkWidget *darea;
+    GdkMonitor *monitor;
+    char monitor_name[64];
+    SeasonInstance *season_inst;
+    guint tick_id;
+    double last_time;
+    int width;
+    int height;
+    int bar_y;
+    int bar_h;
+} LayerWindow;
+
+typedef struct {
+    GList *windows;
+    bool enabled;
+} LayerManager;
+
+extern LayerManager g_layer_mgr;
+
+void layer_manager_init(void);
+void layer_manager_set_enabled(bool enabled);
+void layer_manager_trigger_action(const char *action);
+void layer_manager_destroy(void);
+
+#endif // SSWI_LAYER_H

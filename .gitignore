@@ -1,0 +1,4 @@
+sswi
+*.o
+build/
+.cache/

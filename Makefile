@@ -1,0 +1,46 @@
+CC ?= gcc
+CFLAGS ?= -O3 -march=native -pipe -Wall -Wextra -Wno-unused-parameter -Iinclude
+CFLAGS += $(shell pkg-config --cflags gtk+-3.0 gtk-layer-shell-0 ayatana-appindicator3-0.1 cairo)
+LIBS = $(shell pkg-config --libs gtk+-3.0 gtk-layer-shell-0 ayatana-appindicator3-0.1 cairo) -lm
+
+PREFIX ?= /usr/local
+BINDIR ?= $(PREFIX)/bin
+
+SRCS = src/main.c \
+       src/config.c \
+       src/ipc.c \
+       src/layer.c \
+       src/tray.c \
+       src/season.c \
+       src/utils.c \
+       src/seasons/winter.c
+
+OBJS = $(SRCS:.c=.o)
+TARGET = sswi
+
+all: $(TARGET)
+
+$(TARGET): $(OBJS)
+	$(CC) $(OBJS) $(LIBS) -o $(TARGET)
+
+%.o: %.c
+	$(CC) $(CFLAGS) -c $< -o $@
+
+clean:
+	rm -f $(OBJS) $(TARGET)
+
+install: $(TARGET)
+	install -d $(DESTDIR)$(BINDIR)
+	install -m 755 $(TARGET) $(DESTDIR)$(BINDIR)/$(TARGET)
+	install -d $(DESTDIR)/usr/share/applications
+	install -m 644 assets/sswi.desktop $(DESTDIR)/usr/share/applications/ 2>/dev/null || true
+
+user-install: $(TARGET)
+	install -d $(HOME)/.local/bin
+	install -m 755 $(TARGET) $(HOME)/.local/bin/$(TARGET)
+	install -d $(HOME)/.local/share/applications
+	install -m 644 assets/sswi.desktop $(HOME)/.local/share/applications/ 2>/dev/null || true
+	install -d $(HOME)/.config/systemd/user
+	install -m 644 assets/sswi.service $(HOME)/.config/systemd/user/ 2>/dev/null || true
+
+.PHONY: all clean install user-install

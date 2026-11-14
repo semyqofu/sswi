@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=SSWI
+GenericName=System Season Weather Interactive
+Comment=Seasonal ambient weather effects with interactive features for Hyprland
+Exec=sswi
+Icon=weather-snow
+Terminal=false
+Type=Application
+Categories=Utility;DesktopSettings;
+Keywords=snow;winter;weather;hyprland;season;

@@ -1,0 +1,33 @@
+#ifndef SSWI_COMMON_H
+#define SSWI_COMMON_H
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <string.h>
+#include <math.h>
+#include <unistd.h>
+#include <time.h>
+#include <gtk/gtk.h>
+#include <gtk-layer-shell/gtk-layer-shell.h>
+
+#define SSWI_APP_ID "org.sswi.desktop"
+#define SSWI_APP_NAME "sswi"
+#define SSWI_APP_TITLE "SSWI - System Season Weather Interactive"
+#define SSWI_VERSION "0.1.0"
+
+#define SSWI_LOG(fmt, ...) printf("[SSWI] " fmt "\n", ##__VA_ARGS__)
+#define SSWI_WARN(fmt, ...) fprintf(stderr, "[SSWI WARN] " fmt "\n", ##__VA_ARGS__)
+#define SSWI_ERROR(fmt, ...) fprintf(stderr, "[SSWI ERROR] " fmt "\n", ##__VA_ARGS__)
+
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
+
+// Fast float random between min and max
+static inline float sswi_randf(float min, float max) {
+    return min + ((float)rand() / (float)RAND_MAX) * (max - min);
+}
+
+#endif // SSWI_COMMON_H

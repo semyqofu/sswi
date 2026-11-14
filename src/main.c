@@ -1,0 +1,197 @@
+#include "common.h"
+#include "config.h"
+#include "layer.h"
+#include "tray.h"
+#include "ipc.h"
+#include <signal.h>
+
+static void print_usage(const char *prog) {
+    printf("SSWI (System Season Weather Interactive) v%s\n", SSWI_VERSION);
+    printf("Interactive seasonal weather system overlay for Hyprland/Wayland\n\n");
+    printf("Usage: %s [OPTIONS]\n\n", prog);
+    printf("Daemon Controls:\n");
+    printf("  (no arguments)       Start SSWI daemon (or report if already running)\n");
+    printf("  -d, --daemon         Start SSWI in background mode\n");
+    printf("  -q, --quit           Stop the running SSWI daemon\n");
+    printf("  -s, --status         Print current status of the running daemon\n\n");
+    printf("Interactive Actions (Winter):\n");
+    printf("  -t, --tractor        🚜 Call snowplow tractor to shovel and scatter snow\n");
+    printf("  --toggle             ❄️ Toggle snowfall on/off\n");
+    printf("  --enable             Turn snowfall on\n");
+    printf("  --disable            Pause snowfall (0.0%% CPU usage)\n");
+    printf("  --clear              🧹 Clear accumulated snow mounds from the navigation bar\n\n");
+    printf("Settings Overrides:\n");
+    printf("  --density <1-4>      Set snowfall density (1:Light, 2:Medium, 3:Heavy, 4:Blizzard)\n");
+    printf("  --wind <0-3>         Set wind force (0:Calm, 1:Breeze, 2:Fresh, 3:Storm)\n");
+    printf("  -h, --help           Show this help message\n");
+    printf("  -v, --version        Show version information\n\n");
+    printf("Examples for Hyprland keybinds (~/.config/hypr/hyprland.conf):\n");
+    printf("  bind = $mainMod, S, exec, sswi --toggle\n");
+    printf("  bind = $mainMod, T, exec, sswi --tractor\n");
+}
+
+static void sig_handler(int sig) {
+    SSWI_LOG("Caught signal %d, exiting cleanly...", sig);
+    gtk_main_quit();
+}
+
+int main(int argc, char **argv) {
+    srand((unsigned int)time(NULL));
+
+    // Parse command line arguments
+    if (argc > 1) {
+        const char *arg = argv[1];
+        if (strcmp(arg, "-h") == 0 || strcmp(arg, "--help") == 0) {
+            print_usage(argv[0]);
+            return 0;
+        }
+        if (strcmp(arg, "-v") == 0 || strcmp(arg, "--version") == 0) {
+            printf("SSWI %s (System Season Weather Interactive)\n", SSWI_VERSION);
+            return 0;
+        }
+
+        // Action commands forwarded to running daemon via IPC
+        char resp[512] = {0};
+        if (strcmp(arg, "-t") == 0 || strcmp(arg, "--tractor") == 0) {
+            if (ipc_send_command("TRACTOR", resp, sizeof(resp))) {
+                printf("%s", resp);
+                return 0;
+            } else {
+                fprintf(stderr, "Error: SSWI daemon is not running. Start it with 'sswi' first.\n");
+                return 1;
+            }
+        }
+        if (strcmp(arg, "--toggle") == 0) {
+            if (ipc_send_command("TOGGLE", resp, sizeof(resp))) {
+                printf("%s", resp);
+                return 0;
+            } else {
+                fprintf(stderr, "Error: SSWI daemon is not running.\n");
+                return 1;
+            }
+        }
+        if (strcmp(arg, "--enable") == 0) {
+            if (ipc_send_command("ENABLE", resp, sizeof(resp))) {
+                printf("%s", resp);
+                return 0;
+            } else {
+                fprintf(stderr, "Error: SSWI daemon is not running.\n");
+                return 1;
+            }
+        }
+        if (strcmp(arg, "--disable") == 0) {
+            if (ipc_send_command("DISABLE", resp, sizeof(resp))) {
+                printf("%s", resp);
+                return 0;
+            } else {
+                fprintf(stderr, "Error: SSWI daemon is not running.\n");
+                return 1;
+            }
+        }
+        if (strcmp(arg, "--clear") == 0) {
+            if (ipc_send_command("CLEAR", resp, sizeof(resp))) {
+                printf("%s", resp);
+                return 0;
+            } else {
+                fprintf(stderr, "Error: SSWI daemon is not running.\n");
+                return 1;
+            }
+        }
+        if (strcmp(arg, "-s") == 0 || strcmp(arg, "--status") == 0) {
+            if (ipc_send_command("STATUS", resp, sizeof(resp))) {
+                printf("%s", resp);
+                return 0;
+            } else {
+                printf("SSWI status: Daemon is NOT running.\n");
+                return 0;
+            }
+        }
+        if (strcmp(arg, "-q") == 0 || strcmp(arg, "--quit") == 0) {
+            if (ipc_send_command("QUIT", resp, sizeof(resp))) {
+                printf("%s", resp);
+                return 0;
+            } else {
+                printf("SSWI daemon is already stopped.\n");
+                return 0;
+            }
+        }
+        if (strcmp(arg, "--density") == 0 && argc > 2) {
+            char cmd[64];
+            snprintf(cmd, sizeof(cmd), "DENSITY:%s", argv[2]);
+            if (ipc_send_command(cmd, resp, sizeof(resp))) {
+                printf("%s", resp);
+                return 0;
+            } else {
+                fprintf(stderr, "Error: SSWI daemon is not running.\n");
+                return 1;
+            }
+        }
+        if (strcmp(arg, "--wind") == 0 && argc > 2) {
+            char cmd[64];
+            snprintf(cmd, sizeof(cmd), "WIND:%s", argv[2]);
+            if (ipc_send_command(cmd, resp, sizeof(resp))) {
+                printf("%s", resp);
+                return 0;
+            } else {
+                fprintf(stderr, "Error: SSWI daemon is not running.\n");
+                return 1;
+            }
+        }
+        if (strcmp(arg, "--fps") == 0 && argc > 2) {
+            char cmd[64];
+            snprintf(cmd, sizeof(cmd), "FPS:%s", argv[2]);
+            if (ipc_send_command(cmd, resp, sizeof(resp))) {
+                printf("%s", resp);
+                return 0;
+            } else {
+                fprintf(stderr, "Error: SSWI daemon is not running.\n");
+                return 1;
+            }
+        }
+        if (strcmp(arg, "-d") != 0 && strcmp(arg, "--daemon") != 0) {
+            fprintf(stderr, "Unknown option: %s\nRun '%s --help' for usage.\n", arg, argv[0]);
+            return 1;
+        }
+    }
+
+    // Try to start IPC server; if already running, notify user
+    if (!ipc_server_init()) {
+        printf("SSWI is already running! You can control it from the system tray,\n");
+        printf("or use commands like:\n");
+        printf("  sswi --tractor   (call snowplow tractor)\n");
+        printf("  sswi --toggle    (toggle snowfall)\n");
+        printf("  sswi --clear     (clear snow from bar)\n");
+        printf("  sswi --quit      (quit daemon)\n");
+        return 0;
+    }
+
+    // Initialize GTK
+    gtk_init(&argc, &argv);
+
+    // Setup signal handlers for clean exit
+    signal(SIGINT, sig_handler);
+    signal(SIGTERM, sig_handler);
+
+    // Load configuration
+    config_load(&g_config);
+
+    SSWI_LOG("Starting SSWI v%s (Season: %s)", SSWI_VERSION, g_config.season);
+
+    // Initialize Layer Manager (creates overlay windows for each monitor)
+    layer_manager_init();
+
+    // Initialize System Tray
+    tray_init();
+
+    // Run GTK event loop
+    gtk_main();
+
+    // Clean shutdown
+    SSWI_LOG("Shutting down SSWI...");
+    tray_destroy();
+    layer_manager_destroy();
+    ipc_server_shutdown();
+    config_save(&g_config);
+
+    return 0;
+}
