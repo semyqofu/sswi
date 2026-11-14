@@ -6,8 +6,8 @@
 typedef struct {
     bool enabled;
     char season[32];
-    int density;              // 1: Light, 2: Medium, 3: Heavy, 4: Blizzard
-    int max_flakes;           // 100 .. 1000
+    int density;              // 1: Minimal (25), 2: Very Light (50), 3: Light (100), 4: Medium (200), 5: Heavy (400), 6: Blizzard (800)
+    int max_flakes;           // 10 .. 1000
     float wind;               // -3.0 .. 3.0
     float speed_factor;       // 0.5 .. 2.0
     bool snow_accumulation;   // Accumulate snow on bar
@@ -15,9 +15,9 @@ typedef struct {
     float snow_melt_rate;     // Height reduction per second
     bool auto_tractor;        // Auto summon tractor when mounds are big
     float auto_tractor_thresh;// Height threshold for auto tractor
-    int panel_height;         // 0 = auto-detect, or >0 (e.g. 63)
+    int panel_height;         // 0 = auto-detect, or >0 (e.g. 40)
     bool panel_at_top;        // false = bottom, true = top
-    int target_fps;           // default 60
+    int target_fps;           // default 40
 } AppConfig;
 
 extern AppConfig g_config;
@@ -26,6 +26,7 @@ void config_set_defaults(AppConfig *cfg);
 bool config_load(AppConfig *cfg);
 bool config_save(const AppConfig *cfg);
 void config_apply_density(AppConfig *cfg, int density);
+void config_set_exact_flakes(AppConfig *cfg, int flakes);
 const char* config_get_path(void);
 
 #endif // SSWI_CONFIG_H

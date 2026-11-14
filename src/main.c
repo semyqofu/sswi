@@ -21,7 +21,8 @@ static void print_usage(const char *prog) {
     printf("  --disable            Pause snowfall (0.0%% CPU usage)\n");
     printf("  --clear              🧹 Clear accumulated snow mounds from the navigation bar\n\n");
     printf("Settings Overrides:\n");
-    printf("  --density <1-4>      Set snowfall density (1:Light, 2:Medium, 3:Heavy, 4:Blizzard)\n");
+    printf("  --density <1-6>      Set snowfall density (1:Zen(25), 2:Very Light(50), 3:Light(100), 4:Med(200), 5:Heavy(400), 6:Blizzard(800))\n");
+    printf("  --flakes <N>         Set exact number of snowflakes (e.g. 15, 30, 80)\n");
     printf("  --wind <0-3>         Set wind force (0:Calm, 1:Breeze, 2:Fresh, 3:Storm)\n");
     printf("  -h, --help           Show this help message\n");
     printf("  -v, --version        Show version information\n\n");
@@ -118,6 +119,17 @@ int main(int argc, char **argv) {
         if (strcmp(arg, "--density") == 0 && argc > 2) {
             char cmd[64];
             snprintf(cmd, sizeof(cmd), "DENSITY:%s", argv[2]);
+            if (ipc_send_command(cmd, resp, sizeof(resp))) {
+                printf("%s", resp);
+                return 0;
+            } else {
+                fprintf(stderr, "Error: SSWI daemon is not running.\n");
+                return 1;
+            }
+        }
+        if ((strcmp(arg, "--flakes") == 0 || strcmp(arg, "-f") == 0) && argc > 2) {
+            char cmd[64];
+            snprintf(cmd, sizeof(cmd), "FLAKES:%s", argv[2]);
             if (ipc_send_command(cmd, resp, sizeof(resp))) {
                 printf("%s", resp);
                 return 0;

@@ -16,37 +16,56 @@ const char* config_get_path(void) {
 
 void config_apply_density(AppConfig *cfg, int density) {
     if (density < 1) density = 1;
-    if (density > 4) density = 4;
+    if (density > 6) density = 6;
     cfg->density = density;
     switch (density) {
-        case 1: // Light
-            cfg->max_flakes = 120;
+        case 1: // Minimal / Zen
+            cfg->max_flakes = 25;
             break;
-        case 2: // Medium
-            cfg->max_flakes = 260;
+        case 2: // Very Light
+            cfg->max_flakes = 50;
             break;
-        case 3: // Heavy
-            cfg->max_flakes = 500;
+        case 3: // Light
+            cfg->max_flakes = 100;
             break;
-        case 4: // Blizzard
-            cfg->max_flakes = 900;
+        case 4: // Medium
+            cfg->max_flakes = 200;
+            break;
+        case 5: // Heavy
+            cfg->max_flakes = 400;
+            break;
+        case 6: // Blizzard
+            cfg->max_flakes = 800;
             break;
     }
+}
+
+void config_set_exact_flakes(AppConfig *cfg, int flakes) {
+    if (flakes < 5) flakes = 5;
+    if (flakes > 1200) flakes = 1200;
+    cfg->max_flakes = flakes;
+    // Map to closest preset or 0 for custom
+    if (flakes <= 35) cfg->density = 1;
+    else if (flakes <= 75) cfg->density = 2;
+    else if (flakes <= 150) cfg->density = 3;
+    else if (flakes <= 300) cfg->density = 4;
+    else if (flakes <= 600) cfg->density = 5;
+    else cfg->density = 6;
 }
 
 void config_set_defaults(AppConfig *cfg) {
     cfg->enabled = true;
     strncpy(cfg->season, "winter", sizeof(cfg->season) - 1);
     cfg->season[sizeof(cfg->season) - 1] = '\0';
-    config_apply_density(cfg, 2); // Medium
+    config_apply_density(cfg, 3); // Light (100 flakes)
     cfg->wind = 0.6f;
     cfg->speed_factor = 1.0f;
     cfg->snow_accumulation = true;
-    cfg->snow_max_height = 28.0f;
-    cfg->snow_melt_rate = 0.35f;
+    cfg->snow_max_height = 26.0f;
+    cfg->snow_melt_rate = 0.02f; // Very slow natural settling, persists until tractor clears
     cfg->auto_tractor = true;
-    cfg->auto_tractor_thresh = 22.0f;
-    cfg->panel_height = 0; // 0 = auto-detect from Hyprland layers
+    cfg->auto_tractor_thresh = 18.0f;
+    cfg->panel_height = 40; // Default to 40px
     cfg->panel_at_top = false;
     cfg->target_fps = 40; // 40 FPS gives smooth animation with < 0.3% system load
 }

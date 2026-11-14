@@ -136,12 +136,14 @@ void tray_init(void) {
 
     GSList *density_group = NULL;
     const char *density_labels[] = {
-        "1. Редкий снежок (120 хлопьев)",
-        "2. Умеренный снегопад (260 хлопьев)",
-        "3. Обильный снег (500 хлопьев)",
-        "4. Зимняя метель (900 хлопьев)"
+        "1. Дзен / Минимальный (25 хлопьев)",
+        "2. Очень легкий снежок (50 хлопьев)",
+        "3. Легкий снегопад (100 хлопьев)",
+        "4. Умеренный снегопад (200 хлопьев)",
+        "5. Обильный снег (400 хлопьев)",
+        "6. Зимняя метель (800 хлопьев)"
     };
-    for (int i = 1; i <= 4; i++) {
+    for (int i = 1; i <= 6; i++) {
         GtkWidget *radio = gtk_radio_menu_item_new_with_label(density_group, density_labels[i - 1]);
         density_group = gtk_radio_menu_item_get_group(GTK_RADIO_MENU_ITEM(radio));
         if (i == g_config.density) {

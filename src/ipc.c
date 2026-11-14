@@ -62,6 +62,11 @@ static void handle_client_command(int client_fd, const char *cmd) {
         config_apply_density(&g_config, d);
         config_save(&g_config);
         g_snprintf(response, sizeof(response), "OK: Density set to %d (%d flakes)\n", d, g_config.max_flakes);
+    } else if (strncmp(cmd, "FLAKES:", 7) == 0) {
+        int n = atoi(cmd + 7);
+        config_set_exact_flakes(&g_config, n);
+        config_save(&g_config);
+        g_snprintf(response, sizeof(response), "OK: Snowflakes set to %d flakes\n", g_config.max_flakes);
     } else if (strncmp(cmd, "WIND:", 5) == 0) {
         float w = (float)atof(cmd + 5);
         g_config.wind = w;

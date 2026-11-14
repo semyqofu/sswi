@@ -159,18 +159,24 @@ static void winter_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
 
         // Check landing on bar snow
         int ix = (int)f->x;
-        if (cfg->snow_accumulation && ix >= 0 && ix < width && f->layer >= 1) {
+        if (cfg->snow_accumulation && ix >= 0 && ix < width) {
             float mound_h = st->bar_snow[ix];
             float hit_y = (float)bar_y - mound_h;
-            if (f->y >= hit_y && f->y <= hit_y + 12.0f) {
-                // Deposit snow in a gentle bell curve
-                float deposit = f->radius * 0.18f;
-                st->bar_snow[ix] = fminf(cfg->snow_max_height, st->bar_snow[ix] + deposit);
-                if (ix > 0) {
-                    st->bar_snow[ix - 1] = fminf(cfg->snow_max_height, st->bar_snow[ix - 1] + deposit * 0.5f);
-                }
-                if (ix < width - 1) {
-                    st->bar_snow[ix + 1] = fminf(cfg->snow_max_height, st->bar_snow[ix + 1] + deposit * 0.5f);
+            if (f->y >= hit_y && f->y <= hit_y + 14.0f) {
+                // Deposit snow in a smooth Gaussian/cosine footprint
+                float deposit = f->radius * 1.5f;
+                int footprint = 14;
+                for (int dx = -footprint; dx <= footprint; dx++) {
+                    int cx = ix + dx;
+                    if (cx >= 0 && cx < width) {
+                        float falloff = cosf((float)dx / (float)footprint * (float)(M_PI / 2.0));
+                        float add = deposit * falloff;
+                        if (st->bar_snow[cx] + add > cfg->snow_max_height) {
+                            st->bar_snow[cx] = cfg->snow_max_height;
+                        } else {
+                            st->bar_snow[cx] += add;
+                        }
+                    }
                 }
                 // Respawn snowflake
                 init_snowflake(f, width, height, false);
@@ -188,27 +194,38 @@ static void winter_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
         }
     }
 
-    // 2. Snow Mound Physics: Diffusion, Slumping & Melting
+    // 2. Snow Mound Physics: Slump (Angle of Repose) & Gentle Melt
     if (cfg->snow_accumulation && st->bar_snow && width > 2) {
         st->diffusion_timer += (float)dt;
-        if (st->diffusion_timer >= 0.08f) { // Run 12.5 times a second
+        if (st->diffusion_timer >= 0.06f) { // Run ~16 times a second
             st->diffusion_timer = 0.0f;
             float total_snow = 0.0f;
             float max_snow = 0.0f;
 
-            // Diffusion filter: smooth out spikes into gentle hills
-            st->bar_snow_temp[0] = (st->bar_snow[0] * 2.0f + st->bar_snow[1]) / 3.0f;
-            for (int x = 1; x < width - 1; x++) {
-                st->bar_snow_temp[x] = (st->bar_snow[x - 1] + st->bar_snow[x] * 2.0f + st->bar_snow[x + 1]) * 0.25f;
+            // Slump filter (angle of repose): smooth steep spikes naturally without flattening volume
+            for (int pass = 0; pass < 2; pass++) {
+                for (int x = 1; x < width - 1; x++) {
+                    float diff = st->bar_snow[x] - st->bar_snow[x + 1];
+                    if (diff > 1.6f) {
+                        float shift = (diff - 1.6f) * 0.35f;
+                        st->bar_snow[x] -= shift;
+                        st->bar_snow[x + 1] += shift;
+                    } else if (diff < -1.6f) {
+                        float shift = (-diff - 1.6f) * 0.35f;
+                        st->bar_snow[x] += shift;
+                        st->bar_snow[x + 1] -= shift;
+                    }
+                }
             }
-            st->bar_snow_temp[width - 1] = (st->bar_snow[width - 1] * 2.0f + st->bar_snow[width - 2]) / 3.0f;
 
-            // Apply melting and transfer back
-            float melt = cfg->snow_melt_rate * 0.08f;
+            // Gentle slow melting (only if snow is visible)
+            float melt = cfg->snow_melt_rate * 0.06f;
             for (int x = 0; x < width; x++) {
-                float val = st->bar_snow_temp[x] - melt;
-                if (val < 0.0f) val = 0.0f;
-                st->bar_snow[x] = val;
+                if (st->bar_snow[x] > 0.0f) {
+                    st->bar_snow[x] -= melt;
+                    if (st->bar_snow[x] < 0.0f) st->bar_snow[x] = 0.0f;
+                }
+                float val = st->bar_snow[x];
                 total_snow += val;
                 if (val > max_snow) max_snow = val;
             }
@@ -217,7 +234,7 @@ static void winter_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
             if (cfg->auto_tractor && !st->tractor_active) {
                 float avg_snow = total_snow / (float)width;
                 if (avg_snow >= cfg->auto_tractor_thresh || max_snow >= cfg->snow_max_height * 0.85f) {
-                    st->auto_tractor_timer += 0.08f;
+                    st->auto_tractor_timer += 0.06f;
                     if (st->auto_tractor_timer > 3.0f) { // wait 3 sec before summoning
                         st->tractor_active = true;
                         st->tractor_x = -130.0f;
@@ -476,38 +493,56 @@ static void winter_render(SeasonInstance *inst, cairo_t *cr) {
 
     // --- Pass 2: Snow Mound on the Navigation Bar ---
     if (st->bar_snow && width > 2) {
-        cairo_pattern_t *grad = cairo_pattern_create_linear(0, bar_y - st->max_snow_height, 0, bar_y);
-        cairo_pattern_add_color_stop_rgba(grad, 0.0, 1.0, 1.0, 1.0, 0.96);         // Pure white crest
-        cairo_pattern_add_color_stop_rgba(grad, 0.7, 0.88, 0.93, 0.98, 0.92);      // Cool ice blue mid
-        cairo_pattern_add_color_stop_rgba(grad, 1.0, 0.75, 0.85, 0.94, 0.88);      // Soft blue shadow base
-
-        cairo_move_to(cr, 0, bar_y);
-        for (int x = 0; x < width; x += 6) {
-            float h = st->bar_snow[x];
-            cairo_line_to(cr, (double)x, (double)(bar_y - h));
+        float max_h = 0.0f;
+        for (int x = 0; x < width; x += 16) {
+            if (st->bar_snow[x] > max_h) max_h = st->bar_snow[x];
         }
-        cairo_line_to(cr, (double)width, (double)(bar_y - st->bar_snow[width - 1]));
-        cairo_line_to(cr, (double)width, (double)bar_y);
-        cairo_close_path(cr);
 
-        cairo_set_source(cr, grad);
-        cairo_fill(cr);
-        cairo_pattern_destroy(grad);
+        if (max_h > 0.5f) {
+            int base_y = bar_y + 4;
+            cairo_pattern_t *grad = cairo_pattern_create_linear(0, bar_y - st->max_snow_height, 0, base_y);
+            cairo_pattern_add_color_stop_rgba(grad, 0.0, 1.0, 1.0, 1.0, 0.98);    // Pure white crest
+            cairo_pattern_add_color_stop_rgba(grad, 0.65, 0.92, 0.96, 1.0, 0.95); // Subtle ice-blue
+            cairo_pattern_add_color_stop_rgba(grad, 1.0, 0.80, 0.88, 0.98, 0.92); // Shadow base
 
-        // Subtle crystal sparkles on snow mounds
-        cairo_set_source_rgba(cr, 1.0, 1.0, 1.0, 0.85);
-        for (int x = 30; x < width - 30; x += 80) {
-            float h = st->bar_snow[x];
-            if (h > 6.0f) {
-                float sparkle = sinf(st->elapsed_time * 4.0f + (float)x * 0.1f);
-                if (sparkle > 0.65f) {
-                    float sy = (float)bar_y - h + 1.0f;
-                    cairo_new_sub_path(cr);
-                    cairo_arc(cr, (double)x, (double)sy, 1.5, 0, 2.0 * M_PI);
+            // Snow mound polygon
+            cairo_move_to(cr, 0, base_y);
+            for (int x = 0; x < width; x += 4) {
+                float h = st->bar_snow[x];
+                cairo_line_to(cr, (double)x, (double)(bar_y - h));
+            }
+            cairo_line_to(cr, (double)width, (double)(bar_y - st->bar_snow[width - 1]));
+            cairo_line_to(cr, (double)width, (double)base_y);
+            cairo_close_path(cr);
+
+            cairo_set_source(cr, grad);
+            cairo_fill(cr);
+            cairo_pattern_destroy(grad);
+
+            // Bright white crest highlight curve
+            cairo_move_to(cr, 0, (double)(bar_y - st->bar_snow[0]));
+            for (int x = 4; x < width; x += 4) {
+                cairo_line_to(cr, (double)x, (double)(bar_y - st->bar_snow[x]));
+            }
+            cairo_set_source_rgba(cr, 1.0, 1.0, 1.0, 0.95);
+            cairo_set_line_width(cr, 1.8);
+            cairo_stroke(cr);
+
+            // Subtle crystal sparkles on snow mounds
+            cairo_set_source_rgba(cr, 1.0, 1.0, 1.0, 0.90);
+            for (int x = 20; x < width - 20; x += 50) {
+                float h = st->bar_snow[x];
+                if (h > 4.0f) {
+                    float sparkle = sinf(st->elapsed_time * 4.5f + (float)x * 0.12f);
+                    if (sparkle > 0.65f) {
+                        float sy = (float)bar_y - h + 1.0f;
+                        cairo_new_sub_path(cr);
+                        cairo_arc(cr, (double)x, (double)sy, 1.5, 0, 2.0 * M_PI);
+                    }
                 }
             }
+            cairo_fill(cr);
         }
-        cairo_fill(cr);
     }
 
     // --- Pass 3: Tractor Animation ---
