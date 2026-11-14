@@ -69,3 +69,67 @@ bool utils_detect_bar(const char *monitor_name, int mon_height, int *out_bar_y, 
     SSWI_LOG("Bar detected for monitor '%s': y=%d, h=%d", monitor_name ? monitor_name : "all", detected_y, detected_h);
     return found;
 }
+
+int utils_get_monitors_fullscreen(MonStatus *out_mons, int max_mons) {
+    FILE *fp = popen("hyprctl monitors 2>/dev/null; echo '---SPLIT---'; hyprctl workspaces 2>/dev/null", "r");
+    if (!fp) return 0;
+
+    char line[512];
+    int count = 0;
+    bool in_workspaces = false;
+    int ws_fs[128] = {0};
+    int cur_ws = -1;
+
+    while (fgets(line, sizeof(line), fp)) {
+        if (strncmp(line, "---SPLIT---", 11) == 0) {
+            in_workspaces = true;
+            continue;
+        }
+
+        if (!in_workspaces) {
+            if (strncmp(line, "Monitor ", 8) == 0 && count < max_mons) {
+                sscanf(line, "Monitor %63s", out_mons[count].name);
+                char *sp = strchr(out_mons[count].name, '(');
+                if (sp) *sp = '\0';
+                sp = strchr(out_mons[count].name, ' ');
+                if (sp) *sp = '\0';
+                out_mons[count].model[0] = '\0';
+                out_mons[count].active_ws = 1;
+                count++;
+            } else if (count > 0 && strstr(line, "model:")) {
+                char *p = strstr(line, "model:");
+                if (p) {
+                    p += 6;
+                    while (*p == ' ' || *p == '\t') p++;
+                    char *nl = strchr(p, '\n');
+                    if (nl) *nl = '\0';
+                    g_strlcpy(out_mons[count - 1].model, p, sizeof(out_mons[count - 1].model));
+                }
+            } else if (count > 0 && strstr(line, "active workspace:")) {
+                int ws = 0;
+                char *p = strstr(line, "active workspace:");
+                if (p && sscanf(p, "active workspace: %d", &ws) == 1) {
+                    out_mons[count - 1].active_ws = ws;
+                }
+            }
+        } else {
+            if (strncmp(line, "workspace ", 10) == 0) {
+                cur_ws = -1;
+                sscanf(line, "workspace %d", &cur_ws);
+            } else if (cur_ws >= 0 && cur_ws < 128 && strstr(line, "hasfullscreen:")) {
+                int fs = 0;
+                char *p = strstr(line, "hasfullscreen:");
+                if (p && sscanf(p, "hasfullscreen: %d", &fs) == 1) {
+                    ws_fs[cur_ws] = fs;
+                }
+            }
+        }
+    }
+    pclose(fp);
+
+    for (int i = 0; i < count; i++) {
+        int ws = out_mons[i].active_ws;
+        out_mons[i].is_fullscreen = (ws >= 0 && ws < 128) ? (ws_fs[ws] != 0) : false;
+    }
+    return count;
+}

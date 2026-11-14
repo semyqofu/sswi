@@ -11,16 +11,18 @@ typedef struct {
     void *priv;
     int width;
     int height;
-    int bar_y;
-    int bar_h;
+    float bar_y;         // Current animated Y position of bar/ground
+    float target_bar_y;  // Target Y position (height if fullscreen, height - bar_h if windowed)
+    int bar_h;           // Bar height (e.g. 40)
+    bool is_fullscreen;  // True if active workspace has a fullscreen window
 } SeasonInstance;
 
 struct SeasonOps {
     const char *name;
-    SeasonInstance* (*create)(int width, int height, int bar_y, int bar_h);
+    SeasonInstance* (*create)(int width, int height, float bar_y, int bar_h);
     void (*update)(SeasonInstance *inst, double dt, const AppConfig *cfg);
     void (*render)(SeasonInstance *inst, cairo_t *cr);
-    void (*resize)(SeasonInstance *inst, int width, int height, int bar_y, int bar_h);
+    void (*resize)(SeasonInstance *inst, int width, int height, float bar_y, int bar_h);
     void (*action)(SeasonInstance *inst, const char *action);
     void (*destroy)(SeasonInstance *inst);
 };

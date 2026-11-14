@@ -1,8 +1,15 @@
 #include "layer.h"
 #include "utils.h"
 #include "config.h"
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <fcntl.h>
+#include <errno.h>
 
 LayerManager g_layer_mgr = {0};
+static int s_hypr_socket_fd = -1;
+static guint s_hypr_watch_id = 0;
+static guint s_fs_timer_id = 0;
 
 static gboolean on_draw(GtkWidget *widget, cairo_t *cr, gpointer user_data) {
     LayerWindow *lwin = (LayerWindow*)user_data;
@@ -51,18 +58,23 @@ static void on_size_allocate(GtkWidget *widget, GtkAllocation *alloc, gpointer u
     lwin->height = h;
 
     // Detect bar for this monitor
-    int bar_y = h - 63;
-    int bar_h = 63;
-    utils_detect_bar(lwin->monitor_name, h, &bar_y, &bar_h);
-    lwin->bar_y = bar_y;
+    int bar_y = h - 40;
+    int bar_h = 40;
+    utils_detect_bar(lwin->monitor_model, h, &bar_y, &bar_h);
+    lwin->bar_y = (float)bar_y;
     lwin->bar_h = bar_h;
+
+    float target_y = lwin->is_fullscreen ? (float)h : (float)(h - bar_h);
 
     const SeasonOps *ops = season_get_ops(g_config.season);
     if (!lwin->season_inst) {
-        lwin->season_inst = ops->create(w, h, bar_y, bar_h);
-        SSWI_LOG("Created %s season on monitor %s (%dx%d, bar_y=%d)", ops->name, lwin->monitor_name, w, h, bar_y);
+        lwin->season_inst = ops->create(w, h, target_y, bar_h);
+        lwin->season_inst->target_bar_y = target_y;
+        lwin->season_inst->is_fullscreen = lwin->is_fullscreen;
+        SSWI_LOG("Created %s season on monitor %s (%dx%d, bar_y=%.0f, fs=%d)",
+                 ops->name, lwin->monitor_name, w, h, target_y, lwin->is_fullscreen);
     } else {
-        lwin->season_inst->ops->resize(lwin->season_inst, w, h, bar_y, bar_h);
+        lwin->season_inst->ops->resize(lwin->season_inst, w, h, target_y, bar_h);
     }
 
     utils_make_window_click_through(lwin->window);
@@ -78,6 +90,7 @@ static LayerWindow* create_layer_window(GdkMonitor *monitor) {
 
     const char *model = gdk_monitor_get_model(monitor);
     if (model) {
+        g_strlcpy(lwin->monitor_model, model, sizeof(lwin->monitor_model));
         g_strlcpy(lwin->monitor_name, model, sizeof(lwin->monitor_name));
     } else {
         g_snprintf(lwin->monitor_name, sizeof(lwin->monitor_name), "mon-%p", (void*)monitor);
@@ -151,6 +164,86 @@ static void on_monitor_removed(GdkDisplay *display, GdkMonitor *monitor, gpointe
     }
 }
 
+void layer_manager_update_fullscreen(void) {
+    MonStatus mons[16];
+    int n_mons = utils_get_monitors_fullscreen(mons, 16);
+    if (n_mons <= 0) return;
+
+    for (GList *l = g_layer_mgr.windows; l != NULL; l = l->next) {
+        LayerWindow *lwin = (LayerWindow*)l->data;
+        if (!lwin || !lwin->season_inst) continue;
+
+        bool fs = false;
+        for (int i = 0; i < n_mons; i++) {
+            if ((lwin->monitor_model[0] && strcmp(mons[i].model, lwin->monitor_model) == 0) ||
+                (lwin->monitor_name[0] && strcmp(mons[i].name, lwin->monitor_name) == 0)) {
+                fs = mons[i].is_fullscreen;
+                break;
+            }
+        }
+
+        if (lwin->height > 200) {
+            float target = fs ? (float)lwin->height : (float)(lwin->height - lwin->bar_h);
+            lwin->season_inst->target_bar_y = target;
+        }
+
+        if (fs != lwin->is_fullscreen) {
+            lwin->is_fullscreen = fs;
+            lwin->season_inst->is_fullscreen = fs;
+            float target = fs ? (float)lwin->height : (float)(lwin->height - lwin->bar_h);
+            lwin->season_inst->target_bar_y = target;
+            SSWI_LOG("Monitor '%s' (%s) fullscreen -> %s (bar_y target: %.0f)",
+                     lwin->monitor_name, lwin->monitor_model, fs ? "ON" : "OFF", target);
+        }
+    }
+}
+
+static gboolean on_hypr_socket_event(GIOChannel *source, GIOCondition condition, gpointer user_data) {
+    if (condition & (G_IO_HUP | G_IO_ERR)) return G_SOURCE_REMOVE;
+
+    char buf[1024];
+    int fd = g_io_channel_unix_get_fd(source);
+    while (read(fd, buf, sizeof(buf)) > 0) {}
+
+    layer_manager_update_fullscreen();
+    return G_SOURCE_CONTINUE;
+}
+
+static gboolean on_fs_heartbeat(gpointer user_data) {
+    layer_manager_update_fullscreen();
+    return G_SOURCE_CONTINUE;
+}
+
+static void setup_hyprland_socket(void) {
+    const char *runtime_dir = g_get_user_runtime_dir();
+    const char *his = g_getenv("HYPRLAND_INSTANCE_SIGNATURE");
+    if (!his || !runtime_dir) return;
+
+    char sock_path[512];
+    g_snprintf(sock_path, sizeof(sock_path), "%s/hypr/%s/.socket2.sock", runtime_dir, his);
+
+    int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    if (fd < 0) return;
+
+    int flags = fcntl(fd, F_GETFL, 0);
+    fcntl(fd, F_SETFL, flags | O_NONBLOCK);
+
+    struct sockaddr_un addr;
+    memset(&addr, 0, sizeof(addr));
+    addr.sun_family = AF_UNIX;
+    g_strlcpy(addr.sun_path, sock_path, sizeof(addr.sun_path));
+
+    if (connect(fd, (struct sockaddr*)&addr, sizeof(addr)) == 0) {
+        GIOChannel *channel = g_io_channel_unix_new(fd);
+        s_hypr_watch_id = g_io_add_watch(channel, G_IO_IN | G_IO_HUP | G_IO_ERR, on_hypr_socket_event, NULL);
+        g_io_channel_unref(channel);
+        s_hypr_socket_fd = fd;
+        SSWI_LOG("Connected to Hyprland socket2 for instant fullscreen events");
+    } else {
+        close(fd);
+    }
+}
+
 void layer_manager_init(void) {
     g_layer_mgr.enabled = g_config.enabled;
 
@@ -170,6 +263,10 @@ void layer_manager_init(void) {
         LayerWindow *lwin = create_layer_window(mon);
         g_layer_mgr.windows = g_list_append(g_layer_mgr.windows, lwin);
     }
+
+    setup_hyprland_socket();
+    layer_manager_update_fullscreen();
+    s_fs_timer_id = g_timeout_add(600, on_fs_heartbeat, NULL);
 }
 
 void layer_manager_set_enabled(bool enabled) {
@@ -207,6 +304,19 @@ void layer_manager_trigger_action(const char *action) {
 }
 
 void layer_manager_destroy(void) {
+    if (s_fs_timer_id) {
+        g_source_remove(s_fs_timer_id);
+        s_fs_timer_id = 0;
+    }
+    if (s_hypr_watch_id) {
+        g_source_remove(s_hypr_watch_id);
+        s_hypr_watch_id = 0;
+    }
+    if (s_hypr_socket_fd >= 0) {
+        close(s_hypr_socket_fd);
+        s_hypr_socket_fd = -1;
+    }
+
     GList *iter = g_layer_mgr.windows;
     while (iter) {
         LayerWindow *lwin = (LayerWindow*)iter->data;

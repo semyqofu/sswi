@@ -37,6 +37,8 @@ static void sig_handler(int sig) {
 }
 
 int main(int argc, char **argv) {
+    setlinebuf(stdout);
+    setlinebuf(stderr);
     srand((unsigned int)time(NULL));
 
     // Parse command line arguments

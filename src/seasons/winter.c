@@ -74,12 +74,13 @@ static void emit_smoke_particle(WinterState *st, float x, float y) {
     }
 }
 
-static SeasonInstance* winter_create(int width, int height, int bar_y, int bar_h) {
+static SeasonInstance* winter_create(int width, int height, float bar_y, int bar_h) {
     SeasonInstance *inst = (SeasonInstance*)g_malloc0(sizeof(SeasonInstance));
     inst->ops = &g_winter_ops;
     inst->width = width;
     inst->height = height;
     inst->bar_y = bar_y;
+    inst->target_bar_y = bar_y;
     inst->bar_h = bar_h;
 
     WinterState *st = (WinterState*)g_malloc0(sizeof(WinterState));
@@ -111,7 +112,7 @@ static SeasonInstance* winter_create(int width, int height, int bar_y, int bar_h
     return inst;
 }
 
-static void winter_resize(SeasonInstance *inst, int width, int height, int bar_y, int bar_h) {
+static void winter_resize(SeasonInstance *inst, int width, int height, float bar_y, int bar_h) {
     WinterState *st = (WinterState*)inst->priv;
     if (width != inst->width) {
         float *new_snow = (float*)g_malloc0(sizeof(float) * width);
@@ -128,7 +129,7 @@ static void winter_resize(SeasonInstance *inst, int width, int height, int bar_y
     }
     inst->width = width;
     inst->height = height;
-    inst->bar_y = bar_y;
+    inst->target_bar_y = bar_y;
     inst->bar_h = bar_h;
 }
 
@@ -139,11 +140,19 @@ static void winter_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
     if (dt > 0.1) dt = 0.1; // clamp delta time for stability
     st->elapsed_time += (float)dt;
 
+    // Smoothly animate bar_y towards target_bar_y (glide to bottom in fullscreen, back up in windowed)
+    if (fabsf(inst->bar_y - inst->target_bar_y) > 0.2f) {
+        float anim_speed = 10.0f;
+        inst->bar_y += (inst->target_bar_y - inst->bar_y) * fminf(1.0f, anim_speed * (float)dt);
+    } else {
+        inst->bar_y = inst->target_bar_y;
+    }
+
     int max_active = cfg->max_flakes;
     if (max_active > MAX_FLAKES) max_active = MAX_FLAKES;
     st->active_flakes_count = max_active;
 
-    int bar_y = inst->bar_y;
+    float bar_y = inst->bar_y;
     int width = inst->width;
     int height = inst->height;
 
@@ -478,7 +487,7 @@ static void winter_render(SeasonInstance *inst, cairo_t *cr) {
 
     int count = st->active_flakes_count;
     int width = inst->width;
-    int bar_y = inst->bar_y;
+    float bar_y = inst->bar_y;
 
     // --- Pass 1: Background & Midground Snowflakes using fast cached blit ---
     for (int i = 0; i < count; i++) {
@@ -491,7 +500,7 @@ static void winter_render(SeasonInstance *inst, cairo_t *cr) {
         }
     }
 
-    // --- Pass 2: Snow Mound on the Navigation Bar ---
+    // --- Pass 2: Snow Mound on the Navigation Bar / Ground ---
     if (st->bar_snow && width > 2) {
         float max_h = 0.0f;
         for (int x = 0; x < width; x += 16) {
@@ -499,14 +508,16 @@ static void winter_render(SeasonInstance *inst, cairo_t *cr) {
         }
 
         if (max_h > 0.5f) {
-            int base_y = bar_y + 4;
+            float base_y = bar_y + 4.0f;
+            if (base_y > (float)inst->height) base_y = (float)inst->height;
+
             cairo_pattern_t *grad = cairo_pattern_create_linear(0, bar_y - st->max_snow_height, 0, base_y);
             cairo_pattern_add_color_stop_rgba(grad, 0.0, 1.0, 1.0, 1.0, 0.98);    // Pure white crest
             cairo_pattern_add_color_stop_rgba(grad, 0.65, 0.92, 0.96, 1.0, 0.95); // Subtle ice-blue
             cairo_pattern_add_color_stop_rgba(grad, 1.0, 0.80, 0.88, 0.98, 0.92); // Shadow base
 
             // Snow mound polygon
-            cairo_move_to(cr, 0, base_y);
+            cairo_move_to(cr, 0, (double)base_y);
             for (int x = 0; x < width; x += 4) {
                 float h = st->bar_snow[x];
                 cairo_line_to(cr, (double)x, (double)(bar_y - h));
@@ -535,7 +546,7 @@ static void winter_render(SeasonInstance *inst, cairo_t *cr) {
                 if (h > 4.0f) {
                     float sparkle = sinf(st->elapsed_time * 4.5f + (float)x * 0.12f);
                     if (sparkle > 0.65f) {
-                        float sy = (float)bar_y - h + 1.0f;
+                        float sy = bar_y - h + 1.0f;
                         cairo_new_sub_path(cr);
                         cairo_arc(cr, (double)x, (double)sy, 1.5, 0, 2.0 * M_PI);
                     }

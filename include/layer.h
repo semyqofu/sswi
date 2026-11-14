@@ -9,13 +9,15 @@ typedef struct {
     GtkWidget *darea;
     GdkMonitor *monitor;
     char monitor_name[64];
+    char monitor_model[64];
     SeasonInstance *season_inst;
     guint tick_id;
     double last_time;
     int width;
     int height;
-    int bar_y;
+    float bar_y;
     int bar_h;
+    bool is_fullscreen;
 } LayerWindow;
 
 typedef struct {
@@ -28,6 +30,7 @@ extern LayerManager g_layer_mgr;
 void layer_manager_init(void);
 void layer_manager_set_enabled(bool enabled);
 void layer_manager_trigger_action(const char *action);
+void layer_manager_update_fullscreen(void);
 void layer_manager_destroy(void);
 
 #endif // SSWI_LAYER_H
