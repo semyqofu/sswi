@@ -50,10 +50,11 @@ static void handle_client_command(int client_fd, const char *cmd) {
         g_snprintf(response, sizeof(response), "OK: Snowman summoned on the bar\n");
     } else if (strncmp(cmd, "STATUS", 6) == 0) {
         g_snprintf(response, sizeof(response),
-            "Season: %s | Enabled: %s | Density: %d (%d flakes) | Wind: %.2f | Bar: %dpx (+%.1fpx) | Accumulation: %s\n",
+            "Season: %s | Enabled: %s | Density: %d (%d flakes) | Wind: %.2f | Bar: %dpx (+%.1fpx) | Fountain: level %d | Accumulation: %s\n",
             g_config.season, g_config.enabled ? "yes" : "no",
             g_config.density, g_config.max_flakes,
             g_config.wind, g_config.panel_height, g_config.panel_offset_y,
+            g_config.fountain_height,
             g_config.snow_accumulation ? "on" : "off");
     } else if (strncmp(cmd, "QUIT", 4) == 0) {
         g_snprintf(response, sizeof(response), "OK: Shutting down SSWI daemon\n");
@@ -89,6 +90,13 @@ static void handle_client_command(int client_fd, const char *cmd) {
         g_config.wind = w;
         config_save(&g_config);
         g_snprintf(response, sizeof(response), "OK: Wind set to %.2f\n", w);
+    } else if (strncmp(cmd, "FOUNTAIN:", 9) == 0) {
+        int fh = atoi(cmd + 9);
+        if (fh < 0) fh = 0;
+        if (fh > 4) fh = 4;
+        g_config.fountain_height = fh;
+        config_save(&g_config);
+        g_snprintf(response, sizeof(response), "OK: Fountain flight height set to level %d\n", fh);
     } else if (strncmp(cmd, "FPS:", 4) == 0) {
         int f = atoi(cmd + 4);
         if (f < 15) f = 15;

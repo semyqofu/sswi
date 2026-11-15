@@ -69,6 +69,7 @@ void config_set_defaults(AppConfig *cfg) {
     cfg->panel_offset_y = 6.0f; // Shift down by 6px for rounded dock margin in end4pc
     cfg->panel_at_top = false;
     cfg->target_fps = 40; // 40 FPS gives smooth animation with < 0.3% system load
+    cfg->fountain_height = 2; // 0=Off, 1=Low(~150px), 2=Medium(~260px, Default), 3=High(~420px), 4=Max(~600px)
 }
 
 bool config_load(AppConfig *cfg) {
@@ -126,6 +127,8 @@ bool config_load(AppConfig *cfg) {
             cfg->panel_at_top = g_key_file_get_boolean(kf, grp, "panel_at_top", NULL);
         if (g_key_file_has_key(kf, grp, "target_fps", NULL))
             cfg->target_fps = g_key_file_get_integer(kf, grp, "target_fps", NULL);
+        if (g_key_file_has_key(kf, grp, "fountain_height", NULL))
+            cfg->fountain_height = g_key_file_get_integer(kf, grp, "fountain_height", NULL);
     }
 
     g_key_file_free(kf);
@@ -156,6 +159,7 @@ bool config_save(const AppConfig *cfg) {
     g_key_file_set_double(kf, grp, "panel_offset_y", (double)cfg->panel_offset_y);
     g_key_file_set_boolean(kf, grp, "panel_at_top", cfg->panel_at_top);
     g_key_file_set_integer(kf, grp, "target_fps", cfg->target_fps);
+    g_key_file_set_integer(kf, grp, "fountain_height", cfg->fountain_height);
 
     GError *error = NULL;
     if (!g_key_file_save_to_file(kf, path, &error)) {

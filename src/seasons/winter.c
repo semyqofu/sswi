@@ -354,8 +354,8 @@ static void winter_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
             }
             p->x += p->vx * (float)dt * 60.0f;
             p->y += p->vy * (float)dt * 60.0f;
-            p->vy += 28.0f * (float)dt; // Gravity pulling spray back down!
-            p->vx += cfg->wind * 3.0f * (float)dt; // Wind drag
+            p->vy += 45.0f * (float)dt; // Natural snappy gravity pulling spray back down
+            p->vx += cfg->wind * 2.5f * (float)dt; // Wind drag
             p->alpha = (p->life / p->max_life);
 
             // Falling spray particles re-deposit snow onto the bar!
@@ -705,7 +705,7 @@ static void draw_snowman(cairo_t *cr, const Snowman *sm, float bar_y, float wind
 }
 
 static void draw_rolling_drag_preview(cairo_t *cr, WinterState *st, float bar_y) {
-    if (!st->pointer_down || st->drag_snow_gathered < 1.2f) return;
+    if (!st->pointer_down || st->drag_snow_gathered < 4.0f) return;
 
     float g = st->drag_snow_gathered;
     float cur_x = st->drag_cur_x;
@@ -945,7 +945,6 @@ static void winter_on_pointer_release(SeasonInstance *inst, float x, float y, gu
     float dx = x - st->drag_start_x;
     float dy = y - st->drag_start_y;
     float bar_y = inst->bar_y;
-    float span = st->drag_max_x - st->drag_min_x;
 
     // Upward flick detection:
     // Either fast upward velocity (vel_y < -160 px/s) OR ended noticeably higher than start (dy < -16px)
@@ -972,26 +971,42 @@ static void winter_on_pointer_release(SeasonInstance *inst, float x, float y, gu
         int n_particles = 35 + (int)(st->drag_snow_gathered * 0.7f);
         if (n_particles > 100) n_particles = 100;
 
-        float flick_power = fminf(fabsf(st->drag_vel_y) * 0.035f, 18.0f);
-        if (flick_power < 8.0f) flick_power = 8.0f;
+        if (cfg->fountain_height == 0) {
+            st->drag_snow_gathered = 0.0f;
+            return;
+        }
+
+        // Speed multiplier based on cfg->fountain_height
+        float height_mult = 0.95f;
+        switch (cfg->fountain_height) {
+            case 1: height_mult = 0.65f; break; // ~150px
+            case 2: height_mult = 0.95f; break; // ~260px (Default)
+            case 3: height_mult = 1.30f; break; // ~420px
+            case 4: height_mult = 1.65f; break; // ~600px
+            default: height_mult = 0.95f; break;
+        }
+
+        float flick_power = fminf(fabsf(st->drag_vel_y) * 0.015f, 5.0f);
 
         for (int i = 0; i < n_particles; i++) {
-            float ang = (float)(M_PI * sswi_randf(0.28, 0.72));
-            float spd = sswi_randf(18.0f, 34.0f) + flick_power;
+            float ang = (float)(M_PI * sswi_randf(0.26, 0.74));
+            float spd = (sswi_randf(14.0f, 22.0f) + flick_power) * height_mult;
             float px = sswi_randf(min_x, max_x);
             float py = bar_y - sswi_randf(2.0f, 12.0f);
-            float vx = cosf(ang) * spd + (dx * 0.04f) + (cfg->wind * 2.5f);
+            float vx = cosf(ang) * spd + (dx * 0.03f) + (cfg->wind * 2.0f);
             float vy = -sinf(ang) * spd;
-            float r = sswi_randf(2.2f, 5.2f);
-            float life = sswi_randf(1.6f, 3.0f);
+            float r = sswi_randf(2.2f, 4.8f);
+            float life = sswi_randf(1.4f, 2.4f);
             float alpha = sswi_randf(0.85f, 1.0f);
             emit_custom_spray(st, px, py, vx, vy, r, life, alpha);
         }
         st->drag_snow_gathered = 0.0f;
-        SSWI_LOG("Snow flicked UP! Launched %d particles across x=[%.0f, %.0f]", n_particles, min_x, max_x);
+        SSWI_LOG("Snow flicked UP! Launched %d particles across x=[%.0f, %.0f] (level %d)",
+                 n_particles, min_x, max_x, cfg->fountain_height);
     } else {
         // Action B: Horizontal drag without upward flick -> Assemble Snowman!
-        if (span >= 20.0f || fabsf(dx) >= 18.0f || st->drag_snow_gathered >= 4.0f) {
+        // Require actual gathered snow from the panel (at least 8.0 units!)
+        if (st->drag_snow_gathered >= 8.0f) {
             // Find slot (empty or oldest)
             int best_slot = -1;
             float min_ratio = 2.0f;
@@ -1013,10 +1028,19 @@ static void winter_on_pointer_release(SeasonInstance *inst, float x, float y, gu
                 sm->y = bar_y;
                 sm->dir = (dx >= 0) ? 1 : -1;
 
-                float size_factor = 0.85f + fminf(st->drag_snow_gathered / 28.0f, 0.45f);
+                // Scale directly based on how much snow was scooped up
+                float size_factor = 0.75f + fminf(st->drag_snow_gathered / 35.0f, 0.55f);
                 sm->base_r = 13.0f * size_factor;
                 sm->mid_r = 8.5f * size_factor;
                 sm->head_r = 5.5f * size_factor;
+
+                // Clear the snow on the panel where the snowman sits (snowman replaces that snow!)
+                int clear_r = (int)(sm->base_r + 2.0f);
+                for (int cx = (int)x - clear_r; cx <= (int)x + clear_r; cx++) {
+                    if (cx >= 0 && cx < inst->width) {
+                        st->bar_snow[cx] = 0.0f;
+                    }
+                }
 
                 sm->wobble = 0.40f * (float)sm->dir;
                 sm->wobble_vel = 15.0f;
@@ -1041,18 +1065,18 @@ static void winter_on_pointer_release(SeasonInstance *inst, float x, float y, gu
                     emit_custom_spray(st,
                         sm->x + sswi_randf(-sm->base_r, sm->base_r),
                         bar_y - 2.0f,
-                        sswi_randf(-3.0f, 3.0f),
-                        -sswi_randf(4.0f, 10.0f),
+                        sswi_randf(-2.5f, 2.5f),
+                        -sswi_randf(3.0f, 7.0f),
                         sswi_randf(2.0f, 3.5f),
-                        0.8f, 0.85f);
+                        0.7f, 0.85f);
                 }
 
-                SSWI_LOG("Built snowman at x=%.0f (size=%.2f, dir=%d, gathered=%.1f)",
-                         sm->x, size_factor, sm->dir, st->drag_snow_gathered);
+                SSWI_LOG("Built snowman at x=%.0f from gathered bar snow (size=%.2f, gathered=%.1f)",
+                         sm->x, size_factor, st->drag_snow_gathered);
             }
             st->drag_snow_gathered = 0.0f;
         } else {
-            // Micro-tap without drag: restore snow
+            // Dragged on bare ground / insufficient snow: restore any tiny snow and do not spawn
             if (st->drag_snow_gathered > 0.0f && (int)x >= 0 && (int)x < inst->width) {
                 st->bar_snow[(int)x] += st->drag_snow_gathered;
             }
@@ -1098,6 +1122,10 @@ static void winter_action(SeasonInstance *inst, const char *action) {
                 sm->max_life = 180.0f;
                 sm->melt_ratio = 1.0f;
                 sm->scarf_r = 0.92f; sm->scarf_g = 0.20f; sm->scarf_b = 0.20f;
+                int clear_r = (int)(sm->base_r + 2.0f);
+                for (int cx = (int)sm->x - clear_r; cx <= (int)sm->x + clear_r; cx++) {
+                    if (cx >= 0 && cx < inst->width) st->bar_snow[cx] = 0.0f;
+                }
                 SSWI_LOG("Manual snowman spawned at center x=%.0f", sm->x);
                 break;
             }

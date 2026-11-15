@@ -65,6 +65,14 @@ static void on_fps_changed(GtkRadioMenuItem *item, gpointer user_data) {
     SSWI_LOG("Target FPS set to: %d", fps_val);
 }
 
+static void on_fountain_height_changed(GtkRadioMenuItem *item, gpointer user_data) {
+    if (!gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(item))) return;
+    int h = GPOINTER_TO_INT(user_data);
+    g_config.fountain_height = h;
+    config_save(&g_config);
+    SSWI_LOG("Fountain flight height set to level %d", h);
+}
+
 static void on_panel_offset_changed(GtkRadioMenuItem *item, gpointer user_data) {
     if (!gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(item))) return;
     int offset_val = GPOINTER_TO_INT(user_data);
@@ -303,6 +311,31 @@ void tray_init(void) {
         gtk_menu_shell_append(GTK_MENU_SHELL(fps_menu), radio);
     }
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_fps);
+
+    // 10. Fountain Height Submenu
+    GtkWidget *item_fountain = gtk_menu_item_new_with_label("⛲ Высота взмаха снега (фонтан)");
+    GtkWidget *fountain_menu = gtk_menu_new();
+    gtk_menu_item_set_submenu(GTK_MENU_ITEM(item_fountain), fountain_menu);
+
+    GSList *fountain_group = NULL;
+    int fountain_options[] = {1, 2, 3, 4, 0};
+    const char *fountain_labels[] = {
+        "1. Компактная (~150 px)",
+        "2. Умеренная (~260 px, По умолчанию)",
+        "3. Высокая (~420 px)",
+        "4. Максимальная (~600 px)",
+        "0. Отключить взмах"
+    };
+    for (int i = 0; i < 5; i++) {
+        GtkWidget *radio = gtk_radio_menu_item_new_with_label(fountain_group, fountain_labels[i]);
+        fountain_group = gtk_radio_menu_item_get_group(GTK_RADIO_MENU_ITEM(radio));
+        if (g_config.fountain_height == fountain_options[i]) {
+            gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(radio), TRUE);
+        }
+        g_signal_connect(radio, "toggled", G_CALLBACK(on_fountain_height_changed), GINT_TO_POINTER(fountain_options[i]));
+        gtk_menu_shell_append(GTK_MENU_SHELL(fountain_menu), radio);
+    }
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_fountain);
 
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new());
 
