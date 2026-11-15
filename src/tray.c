@@ -18,6 +18,10 @@ static void on_call_tractor(GtkMenuItem *item, gpointer user_data) {
     layer_manager_trigger_action("tractor");
 }
 
+static void on_spawn_snowman(GtkMenuItem *item, gpointer user_data) {
+    layer_manager_trigger_action("snowman");
+}
+
 static void on_clear_snow(GtkMenuItem *item, gpointer user_data) {
     layer_manager_trigger_action("clear");
 }
@@ -142,8 +146,13 @@ void tray_init(void) {
     g_signal_connect(item_tractor, "activate", G_CALLBACK(on_call_tractor), NULL);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_tractor);
 
+    // 2.5 Spawn Snowman
+    GtkWidget *item_snowman = gtk_menu_item_new_with_label("⛄ Слепить снеговика");
+    g_signal_connect(item_snowman, "activate", G_CALLBACK(on_spawn_snowman), NULL);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_snowman);
+
     // 3. Clear Snow
-    GtkWidget *item_clear = gtk_menu_item_new_with_label("🧹 Счистить снег с панели");
+    GtkWidget *item_clear = gtk_menu_item_new_with_label("🧹 Счистить снег и снеговиков");
     g_signal_connect(item_clear, "activate", G_CALLBACK(on_clear_snow), NULL);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_clear);
 
@@ -253,13 +262,13 @@ void tray_init(void) {
     gtk_menu_item_set_submenu(GTK_MENU_ITEM(item_offset), offset_menu);
 
     GSList *offset_group = NULL;
-    int offset_options[] = {0, 2, 3, 4, 6};
+    int offset_options[] = {0, 2, 4, 6, 8};
     const char *offset_labels[] = {
         "0 px (Без смещения)",
         "+2 px",
-        "+3 px (Закругление дока)",
-        "+4 px (Рекомендуется для end4pc)",
-        "+6 px"
+        "+4 px",
+        "+6 px (Идеально для end4pc)",
+        "+8 px"
     };
     for (int i = 0; i < 5; i++) {
         GtkWidget *radio = gtk_radio_menu_item_new_with_label(offset_group, offset_labels[i]);

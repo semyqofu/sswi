@@ -32,5 +32,6 @@ void layer_manager_set_enabled(bool enabled);
 void layer_manager_trigger_action(const char *action);
 void layer_manager_update_fullscreen(void);
 void layer_manager_destroy(void);
+void layer_window_update_input_region(LayerWindow *lwin);
 
 #endif // SSWI_LAYER_H

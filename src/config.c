@@ -66,7 +66,7 @@ void config_set_defaults(AppConfig *cfg) {
     cfg->auto_tractor = true;
     cfg->auto_tractor_thresh = 18.0f;
     cfg->panel_height = 40; // Default to 40px
-    cfg->panel_offset_y = 4.0f; // Shift down by 4px for rounded dock margin in end4pc
+    cfg->panel_offset_y = 6.0f; // Shift down by 6px for rounded dock margin in end4pc
     cfg->panel_at_top = false;
     cfg->target_fps = 40; // 40 FPS gives smooth animation with < 0.3% system load
 }

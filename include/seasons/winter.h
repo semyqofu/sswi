@@ -4,8 +4,9 @@
 #include "season.h"
 
 #define MAX_FLAKES 1200
-#define MAX_SPRAY_PARTICLES 250
+#define MAX_SPRAY_PARTICLES 450
 #define MAX_SMOKE_PARTICLES 40
+#define MAX_SNOWMEN 16
 
 typedef struct {
     float x;
@@ -47,6 +48,24 @@ typedef struct {
 } SmokeParticle;
 
 typedef struct {
+    bool active;
+    float x;
+    float y;
+    float base_r;
+    float mid_r;
+    float head_r;
+    int dir;             // 1: facing right, -1: facing left
+    float wobble;
+    float wobble_vel;
+    float life;
+    float max_life;
+    float melt_ratio;
+    float scarf_r;
+    float scarf_g;
+    float scarf_b;
+} Snowman;
+
+typedef struct {
     // Snowflakes pool
     Snowflake flakes[MAX_FLAKES];
     int active_flakes_count;
@@ -77,6 +96,26 @@ typedef struct {
     SprayParticle spray[MAX_SPRAY_PARTICLES];
     // Exhaust smoke particles
     SmokeParticle smoke[MAX_SMOKE_PARTICLES];
+
+    // Snowmen array
+    Snowman snowmen[MAX_SNOWMEN];
+
+    // Mouse pointer interaction state
+    bool pointer_down;
+    float drag_start_x;
+    float drag_start_y;
+    double drag_start_time;
+    float drag_cur_x;
+    float drag_cur_y;
+    float drag_last_x;
+    float drag_last_y;
+    double drag_last_time;
+    float drag_min_x;
+    float drag_max_x;
+    float drag_max_y;
+    float drag_vel_x;
+    float drag_vel_y;
+    float drag_snow_gathered;
 
     // Global time tracker
     float elapsed_time;

@@ -45,6 +45,9 @@ static void handle_client_command(int client_fd, const char *cmd) {
     } else if (strncmp(cmd, "CLEAR", 5) == 0) {
         layer_manager_trigger_action("clear");
         g_snprintf(response, sizeof(response), "OK: Snow drifts cleared from bar\n");
+    } else if (strncmp(cmd, "SNOWMAN", 7) == 0) {
+        layer_manager_trigger_action("snowman");
+        g_snprintf(response, sizeof(response), "OK: Snowman summoned on the bar\n");
     } else if (strncmp(cmd, "STATUS", 6) == 0) {
         g_snprintf(response, sizeof(response),
             "Season: %s | Enabled: %s | Density: %d (%d flakes) | Wind: %.2f | Bar: %dpx (+%.1fpx) | Accumulation: %s\n",

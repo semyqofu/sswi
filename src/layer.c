@@ -41,9 +41,91 @@ static gboolean on_frame_tick(GtkWidget *widget, GdkFrameClock *frame_clock, gpo
     lwin->last_time = now;
 
     lwin->season_inst->ops->update(lwin->season_inst, dt, &g_config);
+    if (fabsf(lwin->bar_y - lwin->season_inst->bar_y) > 0.8f) {
+        lwin->bar_y = lwin->season_inst->bar_y;
+        layer_window_update_input_region(lwin);
+    }
     gtk_widget_queue_draw(widget);
 
     return G_SOURCE_CONTINUE;
+}
+
+void layer_window_update_input_region(LayerWindow *lwin) {
+    if (!lwin || !lwin->window) return;
+    if (!gtk_widget_get_realized(lwin->window)) return;
+
+    if (!g_layer_mgr.enabled) {
+        cairo_region_t *empty = cairo_region_create();
+        gtk_widget_input_shape_combine_region(lwin->window, empty);
+        cairo_region_destroy(empty);
+        return;
+    }
+
+    float current_bar_y = lwin->season_inst ? lwin->season_inst->bar_y : lwin->bar_y;
+    int strip_y = (int)(current_bar_y - 36.0f);
+    int strip_h = 42;
+    if (strip_y < 0) {
+        strip_h += strip_y;
+        strip_y = 0;
+    }
+    if (strip_y + strip_h > lwin->height) {
+        strip_h = lwin->height - strip_y;
+    }
+
+    if (strip_h > 0 && lwin->width > 0) {
+        cairo_rectangle_int_t rect = {
+            .x = 0,
+            .y = strip_y,
+            .width = lwin->width,
+            .height = strip_h
+        };
+        cairo_region_t *reg = cairo_region_create_rectangle(&rect);
+        gtk_widget_input_shape_combine_region(lwin->window, reg);
+        cairo_region_destroy(reg);
+    } else {
+        cairo_region_t *empty = cairo_region_create();
+        gtk_widget_input_shape_combine_region(lwin->window, empty);
+        cairo_region_destroy(empty);
+    }
+}
+
+static gboolean on_button_press(GtkWidget *widget, GdkEventButton *event, gpointer user_data) {
+    LayerWindow *lwin = (LayerWindow*)user_data;
+    if (!lwin || !lwin->season_inst || !g_layer_mgr.enabled) return FALSE;
+
+    if (event->button == GDK_BUTTON_PRIMARY) {
+        if (lwin->season_inst->ops->on_pointer_press) {
+            lwin->season_inst->ops->on_pointer_press(lwin->season_inst,
+                (float)event->x, (float)event->y, event->button, utils_get_time_seconds());
+        }
+        return TRUE;
+    }
+    return FALSE;
+}
+
+static gboolean on_button_release(GtkWidget *widget, GdkEventButton *event, gpointer user_data) {
+    LayerWindow *lwin = (LayerWindow*)user_data;
+    if (!lwin || !lwin->season_inst || !g_layer_mgr.enabled) return FALSE;
+
+    if (event->button == GDK_BUTTON_PRIMARY) {
+        if (lwin->season_inst->ops->on_pointer_release) {
+            lwin->season_inst->ops->on_pointer_release(lwin->season_inst,
+                (float)event->x, (float)event->y, event->button, utils_get_time_seconds(), &g_config);
+        }
+        return TRUE;
+    }
+    return FALSE;
+}
+
+static gboolean on_motion_notify(GtkWidget *widget, GdkEventMotion *event, gpointer user_data) {
+    LayerWindow *lwin = (LayerWindow*)user_data;
+    if (!lwin || !lwin->season_inst || !g_layer_mgr.enabled) return FALSE;
+
+    if (lwin->season_inst->ops->on_pointer_motion) {
+        lwin->season_inst->ops->on_pointer_motion(lwin->season_inst,
+            (float)event->x, (float)event->y, utils_get_time_seconds());
+    }
+    return TRUE;
 }
 
 static void on_size_allocate(GtkWidget *widget, GtkAllocation *alloc, gpointer user_data) {
@@ -78,11 +160,12 @@ static void on_size_allocate(GtkWidget *widget, GtkAllocation *alloc, gpointer u
         lwin->season_inst->ops->resize(lwin->season_inst, w, h, target_y, bar_h);
     }
 
-    utils_make_window_click_through(lwin->window);
+    layer_window_update_input_region(lwin);
 }
 
 static void on_window_realize(GtkWidget *widget, gpointer user_data) {
-    utils_make_window_click_through(widget);
+    LayerWindow *lwin = (LayerWindow*)user_data;
+    layer_window_update_input_region(lwin);
 }
 
 static LayerWindow* create_layer_window(GdkMonitor *monitor) {
@@ -118,6 +201,11 @@ static LayerWindow* create_layer_window(GdkMonitor *monitor) {
     }
     gtk_widget_set_app_paintable(win, TRUE);
 
+    gtk_widget_add_events(win,
+        GDK_BUTTON_PRESS_MASK |
+        GDK_BUTTON_RELEASE_MASK |
+        GDK_POINTER_MOTION_MASK);
+
     GtkWidget *darea = gtk_drawing_area_new();
     lwin->darea = darea;
     gtk_container_add(GTK_CONTAINER(win), darea);
@@ -125,9 +213,12 @@ static LayerWindow* create_layer_window(GdkMonitor *monitor) {
     g_signal_connect(G_OBJECT(darea), "draw", G_CALLBACK(on_draw), lwin);
     g_signal_connect(G_OBJECT(darea), "size-allocate", G_CALLBACK(on_size_allocate), lwin);
     g_signal_connect(G_OBJECT(win), "realize", G_CALLBACK(on_window_realize), lwin);
+    g_signal_connect(G_OBJECT(win), "button-press-event", G_CALLBACK(on_button_press), lwin);
+    g_signal_connect(G_OBJECT(win), "button-release-event", G_CALLBACK(on_button_release), lwin);
+    g_signal_connect(G_OBJECT(win), "motion-notify-event", G_CALLBACK(on_motion_notify), lwin);
 
     gtk_widget_show_all(win);
-    utils_make_window_click_through(win);
+    layer_window_update_input_region(lwin);
 
     if (g_layer_mgr.enabled) {
         lwin->last_time = utils_get_time_seconds();
@@ -291,6 +382,7 @@ void layer_manager_set_enabled(bool enabled) {
             // Repaint once to clear transparent surface
             gtk_widget_queue_draw(lwin->darea);
         }
+        layer_window_update_input_region(lwin);
     }
     SSWI_LOG("Snowfall %s (CPU tick %s)", enabled ? "ENABLED" : "PAUSED", enabled ? "active" : "sleeping (0.0% CPU)");
 }

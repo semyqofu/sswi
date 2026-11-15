@@ -57,6 +57,23 @@ static void emit_spray_particle(WinterState *st, float x, float y, int dir, floa
     }
 }
 
+static void emit_custom_spray(WinterState *st, float x, float y, float vx, float vy, float radius, float life, float alpha) {
+    for (int i = 0; i < MAX_SPRAY_PARTICLES; i++) {
+        if (!st->spray[i].active) {
+            st->spray[i].active = true;
+            st->spray[i].x = x;
+            st->spray[i].y = y;
+            st->spray[i].vx = vx;
+            st->spray[i].vy = vy;
+            st->spray[i].radius = radius;
+            st->spray[i].alpha = alpha;
+            st->spray[i].max_life = life;
+            st->spray[i].life = life;
+            break;
+        }
+    }
+}
+
 static void emit_smoke_particle(WinterState *st, float x, float y) {
     for (int i = 0; i < MAX_SMOKE_PARTICLES; i++) {
         if (!st->smoke[i].active) {
@@ -294,6 +311,30 @@ static void winter_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
             }
         }
 
+        // Tractor plows through any snowmen in its path!
+        float blade_x = st->tractor_x + (st->tractor_dir > 0 ? 80.0f : 12.0f);
+        for (int s = 0; s < MAX_SNOWMEN; s++) {
+            if (st->snowmen[s].active) {
+                Snowman *sm = &st->snowmen[s];
+                if (fabsf(blade_x - sm->x) < 22.0f) {
+                    sm->active = false;
+                    for (int k = 0; k < 36; k++) {
+                        float ang = (float)(M_PI * (st->tractor_dir > 0 ? sswi_randf(0.20, 0.55) : sswi_randf(0.45, 0.80)));
+                        float spd = sswi_randf(14.0f, 30.0f);
+                        emit_custom_spray(st,
+                            sm->x + sswi_randf(-8.0f, 8.0f),
+                            bar_y - sswi_randf(4.0f, 26.0f),
+                            cosf(ang) * spd + cfg->wind * 2.5f,
+                            -sinf(ang) * spd,
+                            sswi_randf(2.5f, 5.5f),
+                            sswi_randf(1.4f, 2.6f),
+                            sswi_randf(0.85f, 1.0f));
+                    }
+                    SSWI_LOG("Tractor plowed through snowman at x=%.0f!", sm->x);
+                }
+            }
+        }
+
         // Check if tractor reached off-screen end
         if ((st->tractor_dir > 0 && st->tractor_x > (float)width + 140.0f) ||
             (st->tractor_dir < 0 && st->tractor_x < -160.0f)) {
@@ -316,6 +357,20 @@ static void winter_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
             p->vy += 28.0f * (float)dt; // Gravity pulling spray back down!
             p->vx += cfg->wind * 3.0f * (float)dt; // Wind drag
             p->alpha = (p->life / p->max_life);
+
+            // Falling spray particles re-deposit snow onto the bar!
+            int px = (int)p->x;
+            if (cfg->snow_accumulation && p->vy > 0.0f && px >= 0 && px < width) {
+                float surface_y = bar_y - st->bar_snow[px];
+                if (p->y >= surface_y) {
+                    float add = p->radius * 0.40f;
+                    if (st->bar_snow[px] + add <= cfg->snow_max_height) {
+                        st->bar_snow[px] += add;
+                    }
+                    p->active = false;
+                    continue;
+                }
+            }
         }
     }
 
@@ -332,6 +387,33 @@ static void winter_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
             sm->y += sm->vy * (float)dt * 60.0f;
             sm->radius += 2.5f * (float)dt; // Smoke expands
             sm->alpha = (sm->life / sm->max_life) * 0.5f;
+        }
+    }
+
+    // 6. Update Snowmen (wobble physics & slow gentle melt)
+    for (int s = 0; s < MAX_SNOWMEN; s++) {
+        if (st->snowmen[s].active) {
+            Snowman *sm = &st->snowmen[s];
+            sm->y = bar_y;
+            sm->life += (float)dt;
+            if (sm->life >= sm->max_life) {
+                sm->active = false;
+                continue;
+            }
+            sm->melt_ratio = 1.0f - (sm->life / sm->max_life);
+            if (sm->melt_ratio <= 0.08f) {
+                sm->active = false;
+                continue;
+            }
+
+            // Spring wobble physics
+            if (fabsf(sm->wobble) > 0.001f || fabsf(sm->wobble_vel) > 0.01f) {
+                float spring_k = 42.0f;
+                float damping = 7.5f;
+                float acc = -spring_k * sm->wobble - damping * sm->wobble_vel;
+                sm->wobble_vel += acc * (float)dt;
+                sm->wobble += sm->wobble_vel * (float)dt;
+            }
         }
     }
 }
@@ -476,6 +558,195 @@ static void draw_tractor_body(cairo_t *cr, float x, float y, int dir, float whee
     cairo_restore(cr);
 }
 
+static void draw_snowman(cairo_t *cr, const Snowman *sm, float bar_y, float wind) {
+    if (!sm->active || sm->melt_ratio <= 0.01f) return;
+
+    float ratio = sm->melt_ratio;
+    float br = sm->base_r * ratio;
+    float mr = sm->mid_r * ratio;
+    float hr = sm->head_r * ratio;
+
+    // Centers
+    float bx = sm->x;
+    float by = bar_y - br + 2.0f;
+
+    float mx = bx + sinf(sm->wobble) * 2.5f;
+    float my = by - (br + mr - 2.5f);
+
+    float hx = bx + sinf(sm->wobble) * 5.0f;
+    float hy = my - (mr + hr - 2.5f);
+
+    cairo_save(cr);
+
+    // 1. Soft contact shadow on bar
+    cairo_save(cr);
+    cairo_translate(cr, bx, bar_y + 1.0f);
+    cairo_scale(cr, 1.0, 0.32);
+    cairo_set_source_rgba(cr, 0.45, 0.55, 0.70, 0.35 * ratio);
+    cairo_arc(cr, 0, 0, br * 1.05, 0, 2.0 * M_PI);
+    cairo_fill(cr);
+    cairo_restore(cr);
+
+    // 2. Base Snowball
+    cairo_pattern_t *grad_base = cairo_pattern_create_radial(bx - br * 0.35, by - br * 0.35, br * 0.1, bx, by, br);
+    cairo_pattern_add_color_stop_rgba(grad_base, 0.0, 1.0, 1.0, 1.0, 0.98);
+    cairo_pattern_add_color_stop_rgba(grad_base, 0.75, 0.92, 0.96, 1.0, 0.96);
+    cairo_pattern_add_color_stop_rgba(grad_base, 1.0, 0.78, 0.86, 0.96, 0.92);
+    cairo_set_source(cr, grad_base);
+    cairo_arc(cr, bx, by, br, 0, 2.0 * M_PI);
+    cairo_fill_preserve(cr);
+    cairo_set_source_rgba(cr, 0.75, 0.85, 0.95, 0.55);
+    cairo_set_line_width(cr, 1.2);
+    cairo_stroke(cr);
+    cairo_pattern_destroy(grad_base);
+
+    // 3. Middle Snowball
+    cairo_pattern_t *grad_mid = cairo_pattern_create_radial(mx - mr * 0.35, my - mr * 0.35, mr * 0.1, mx, my, mr);
+    cairo_pattern_add_color_stop_rgba(grad_mid, 0.0, 1.0, 1.0, 1.0, 0.98);
+    cairo_pattern_add_color_stop_rgba(grad_mid, 0.75, 0.92, 0.96, 1.0, 0.96);
+    cairo_pattern_add_color_stop_rgba(grad_mid, 1.0, 0.78, 0.86, 0.96, 0.92);
+    cairo_set_source(cr, grad_mid);
+    cairo_arc(cr, mx, my, mr, 0, 2.0 * M_PI);
+    cairo_fill_preserve(cr);
+    cairo_set_source_rgba(cr, 0.75, 0.85, 0.95, 0.55);
+    cairo_set_line_width(cr, 1.1);
+    cairo_stroke(cr);
+    cairo_pattern_destroy(grad_mid);
+
+    // 4. Coal Buttons on Middle Ball
+    cairo_set_source_rgb(cr, 0.16, 0.17, 0.20);
+    cairo_arc(cr, mx, my - mr * 0.25f, 1.2f * ratio, 0, 2.0 * M_PI);
+    cairo_fill(cr);
+    cairo_arc(cr, mx, my + mr * 0.35f, 1.2f * ratio, 0, 2.0 * M_PI);
+    cairo_fill(cr);
+
+    // 5. Wooden Twig Arms
+    cairo_set_source_rgb(cr, 0.42, 0.26, 0.15);
+    cairo_set_line_width(cr, fmaxf(1.0f, 1.3f * ratio));
+    // Left arm
+    cairo_move_to(cr, mx - mr * 0.8f, my);
+    cairo_line_to(cr, mx - mr * 1.8f, my - 5.5f * ratio);
+    cairo_line_to(cr, mx - mr * 1.5f, my - 8.5f * ratio);
+    cairo_stroke(cr);
+    // Right arm
+    cairo_move_to(cr, mx + mr * 0.8f, my);
+    cairo_line_to(cr, mx + mr * 1.8f, my - 5.5f * ratio);
+    cairo_line_to(cr, mx + mr * 1.5f, my - 8.5f * ratio);
+    cairo_stroke(cr);
+
+    // 6. Cozy Winter Scarf
+    cairo_set_source_rgb(cr, sm->scarf_r, sm->scarf_g, sm->scarf_b);
+    cairo_rectangle(cr, mx - mr * 0.85f, my - mr - 1.5f * ratio, mr * 1.7f, 3.8f * ratio);
+    cairo_fill(cr);
+    float tail_x = mx + (sm->dir > 0 ? -mr * 0.55f : mr * 0.55f);
+    float tail_y = my - mr + 1.0f;
+    cairo_move_to(cr, tail_x, tail_y);
+    cairo_line_to(cr, tail_x + wind * 4.0f, tail_y + mr * 1.25f);
+    cairo_set_line_width(cr, 2.8f * ratio);
+    cairo_stroke(cr);
+
+    // 7. Head Snowball
+    cairo_pattern_t *grad_head = cairo_pattern_create_radial(hx - hr * 0.35, hy - hr * 0.35, hr * 0.1, hx, hy, hr);
+    cairo_pattern_add_color_stop_rgba(grad_head, 0.0, 1.0, 1.0, 1.0, 0.98);
+    cairo_pattern_add_color_stop_rgba(grad_head, 0.75, 0.92, 0.96, 1.0, 0.96);
+    cairo_pattern_add_color_stop_rgba(grad_head, 1.0, 0.78, 0.86, 0.96, 0.92);
+    cairo_set_source(cr, grad_head);
+    cairo_arc(cr, hx, hy, hr, 0, 2.0 * M_PI);
+    cairo_fill_preserve(cr);
+    cairo_set_source_rgba(cr, 0.75, 0.85, 0.95, 0.55);
+    cairo_set_line_width(cr, 1.0);
+    cairo_stroke(cr);
+    cairo_pattern_destroy(grad_head);
+
+    // 8. Coal Eyes & Glints
+    cairo_set_source_rgb(cr, 0.14, 0.15, 0.18);
+    float eye1_x = hx + (sm->dir > 0 ? -0.8f : -2.2f) * ratio;
+    float eye2_x = hx + (sm->dir > 0 ? 2.2f : 0.8f) * ratio;
+    float eye_y = hy - 1.0f * ratio;
+    cairo_arc(cr, eye1_x, eye_y, 1.1f * ratio, 0, 2.0 * M_PI);
+    cairo_fill(cr);
+    cairo_arc(cr, eye2_x, eye_y, 1.1f * ratio, 0, 2.0 * M_PI);
+    cairo_fill(cr);
+    cairo_set_source_rgb(cr, 1.0, 1.0, 1.0);
+    cairo_arc(cr, eye1_x - 0.3f, eye_y - 0.3f, 0.4f * ratio, 0, 2.0 * M_PI);
+    cairo_fill(cr);
+    cairo_arc(cr, eye2_x - 0.3f, eye_y - 0.3f, 0.4f * ratio, 0, 2.0 * M_PI);
+    cairo_fill(cr);
+
+    // 9. Carrot Nose
+    cairo_set_source_rgb(cr, 0.98, 0.46, 0.08);
+    cairo_move_to(cr, hx + sm->dir * (hr * 0.35f), hy + 0.2f);
+    cairo_line_to(cr, hx + sm->dir * (hr + 4.8f * ratio), hy + 1.0f * ratio);
+    cairo_line_to(cr, hx + sm->dir * (hr * 0.35f), hy + 1.8f * ratio);
+    cairo_close_path(cr);
+    cairo_fill(cr);
+
+    // 10. Smile (3 pebble dots)
+    cairo_set_source_rgb(cr, 0.20, 0.20, 0.24);
+    cairo_arc(cr, hx - 1.4f * ratio, hy + 2.5f * ratio, 0.6f * ratio, 0, 2.0 * M_PI);
+    cairo_fill(cr);
+    cairo_arc(cr, hx, hy + 2.9f * ratio, 0.6f * ratio, 0, 2.0 * M_PI);
+    cairo_fill(cr);
+    cairo_arc(cr, hx + 1.4f * ratio, hy + 2.5f * ratio, 0.6f * ratio, 0, 2.0 * M_PI);
+    cairo_fill(cr);
+
+    // 11. Cozy Beanie Hat
+    cairo_set_source_rgb(cr, 0.96, 0.97, 0.99);
+    cairo_rectangle(cr, hx - hr * 0.95f, hy - hr - 1.2f * ratio, hr * 1.9f, 2.4f * ratio);
+    cairo_fill(cr);
+    cairo_set_source_rgb(cr, sm->scarf_r, sm->scarf_g, sm->scarf_b);
+    cairo_arc(cr, hx, hy - hr - 0.8f * ratio, hr * 0.80f, M_PI, 2.0 * M_PI);
+    cairo_fill(cr);
+    cairo_set_source_rgb(cr, 1.0, 1.0, 1.0);
+    cairo_arc(cr, hx, hy - hr - hr * 0.80f - 1.2f * ratio, 2.2f * ratio, 0, 2.0 * M_PI);
+    cairo_fill(cr);
+
+    cairo_restore(cr);
+}
+
+static void draw_rolling_drag_preview(cairo_t *cr, WinterState *st, float bar_y) {
+    if (!st->pointer_down || st->drag_snow_gathered < 1.2f) return;
+
+    float g = st->drag_snow_gathered;
+    float cur_x = st->drag_cur_x;
+    float r1 = fminf(5.0f + g * 0.22f, 13.0f);
+    float y1 = bar_y - r1 + 1.0f;
+
+    cairo_save(cr);
+
+    // Base rolling ball
+    cairo_set_source_rgba(cr, 1.0, 1.0, 1.0, 0.95);
+    cairo_arc(cr, cur_x, y1, r1, 0, 2.0 * M_PI);
+    cairo_fill_preserve(cr);
+    cairo_set_source_rgba(cr, 0.75, 0.85, 0.95, 0.60);
+    cairo_set_line_width(cr, 1.2);
+    cairo_stroke(cr);
+
+    // Middle ball stacks if gathered > 10
+    if (g > 10.0f) {
+        float r2 = fminf(4.0f + (g - 10.0f) * 0.20f, 8.5f);
+        float y2 = y1 - (r1 + r2 - 2.0f);
+        cairo_set_source_rgba(cr, 1.0, 1.0, 1.0, 0.95);
+        cairo_arc(cr, cur_x, y2, r2, 0, 2.0 * M_PI);
+        cairo_fill_preserve(cr);
+        cairo_set_source_rgba(cr, 0.75, 0.85, 0.95, 0.60);
+        cairo_stroke(cr);
+
+        // Head stacks if gathered > 22
+        if (g > 22.0f) {
+            float r3 = fminf(3.0f + (g - 22.0f) * 0.16f, 5.5f);
+            float y3 = y2 - (r2 + r3 - 2.0f);
+            cairo_set_source_rgba(cr, 1.0, 1.0, 1.0, 0.95);
+            cairo_arc(cr, cur_x, y3, r3, 0, 2.0 * M_PI);
+            cairo_fill_preserve(cr);
+            cairo_set_source_rgba(cr, 0.75, 0.85, 0.95, 0.60);
+            cairo_stroke(cr);
+        }
+    }
+
+    cairo_restore(cr);
+}
+
 static void winter_render(SeasonInstance *inst, cairo_t *cr) {
     WinterState *st = (WinterState*)inst->priv;
     if (!st) return;
@@ -556,6 +827,16 @@ static void winter_render(SeasonInstance *inst, cairo_t *cr) {
         }
     }
 
+    // --- Pass 2.5: Snowmen standing on the Navigation Bar ---
+    for (int s = 0; s < MAX_SNOWMEN; s++) {
+        if (st->snowmen[s].active) {
+            draw_snowman(cr, &st->snowmen[s], bar_y, g_config.wind);
+        }
+    }
+
+    // --- Pass 2.6: Interactive rolling snowball preview while dragging ---
+    draw_rolling_drag_preview(cr, st, bar_y);
+
     // --- Pass 3: Tractor Animation ---
     if (st->tractor_active) {
         // Draw tractor
@@ -593,6 +874,187 @@ static void winter_render(SeasonInstance *inst, cairo_t *cr) {
     }
 }
 
+static void winter_on_pointer_press(SeasonInstance *inst, float x, float y, guint button, double time) {
+    WinterState *st = (WinterState*)inst->priv;
+    if (!st || button != 1) return;
+
+    st->pointer_down = true;
+    st->drag_start_x = x;
+    st->drag_start_y = y;
+    st->drag_start_time = time;
+    st->drag_cur_x = x;
+    st->drag_cur_y = y;
+    st->drag_last_x = x;
+    st->drag_last_y = y;
+    st->drag_last_time = time;
+    st->drag_min_x = x;
+    st->drag_max_x = x;
+    st->drag_max_y = y;
+    st->drag_vel_x = 0.0f;
+    st->drag_vel_y = 0.0f;
+    st->drag_snow_gathered = 0.0f;
+}
+
+static void winter_on_pointer_motion(SeasonInstance *inst, float x, float y, double time) {
+    WinterState *st = (WinterState*)inst->priv;
+    if (!st || !st->pointer_down) return;
+
+    double dt = time - st->drag_last_time;
+    if (dt > 0.0005) {
+        st->drag_vel_x = (x - st->drag_last_x) / (float)dt;
+        st->drag_vel_y = (y - st->drag_last_y) / (float)dt;
+    }
+    st->drag_last_x = st->drag_cur_x;
+    st->drag_last_y = st->drag_cur_y;
+    st->drag_last_time = time;
+    st->drag_cur_x = x;
+    st->drag_cur_y = y;
+
+    if (x < st->drag_min_x) st->drag_min_x = x;
+    if (x > st->drag_max_x) st->drag_max_x = x;
+    if (y > st->drag_max_y) st->drag_max_y = y;
+
+    // Scoop snow along path as cursor drags horizontally
+    if (st->bar_snow && inst->width > 0) {
+        int x0 = (int)fminf(st->drag_last_x, x);
+        int x1 = (int)fmaxf(st->drag_last_x, x);
+        if (x0 < 0) x0 = 0;
+        if (x1 >= inst->width) x1 = inst->width - 1;
+
+        for (int cx = x0; cx <= x1; cx++) {
+            if (st->bar_snow[cx] > 0.2f) {
+                float scoop = fminf(st->bar_snow[cx], 0.75f);
+                st->bar_snow[cx] -= scoop;
+                st->drag_snow_gathered += scoop;
+            }
+        }
+    }
+}
+
+static void winter_on_pointer_release(SeasonInstance *inst, float x, float y, guint button, double time, const AppConfig *cfg) {
+    WinterState *st = (WinterState*)inst->priv;
+    if (!st || !st->pointer_down || button != 1) return;
+    st->pointer_down = false;
+
+    float dx = x - st->drag_start_x;
+    float dy = y - st->drag_start_y;
+    float bar_y = inst->bar_y;
+    float span = st->drag_max_x - st->drag_min_x;
+
+    // Upward flick detection:
+    // Either fast upward velocity (vel_y < -200 px/s) OR ended noticeably higher than start (dy < -20px)
+    // OR jerked up from lowest point reached (drag_max_y - y > 22px)
+    bool is_flick_up = (dy <= -20.0f) || (st->drag_vel_y < -200.0f) || (st->drag_max_y - y > 22.0f);
+
+    if (is_flick_up) {
+        // Action A: Upward Snow Splash / Fountain!
+        float min_x = st->drag_min_x - 18.0f;
+        float max_x = st->drag_max_x + 18.0f;
+        if (min_x < 0.0f) min_x = 0.0f;
+        if (max_x > (float)inst->width) max_x = (float)inst->width;
+
+        // Clear remaining snow in launched region
+        int ix0 = (int)min_x;
+        int ix1 = (int)max_x;
+        for (int cx = ix0; cx <= ix1; cx++) {
+            if (cx >= 0 && cx < inst->width) {
+                st->drag_snow_gathered += st->bar_snow[cx] * 0.5f;
+                st->bar_snow[cx] = fmaxf(0.0f, st->bar_snow[cx] - 16.0f);
+            }
+        }
+
+        int n_particles = 30 + (int)(st->drag_snow_gathered * 0.65f);
+        if (n_particles > 85) n_particles = 85;
+
+        float flick_power = fminf(fabsf(st->drag_vel_y) * 0.035f, 18.0f);
+        if (flick_power < 8.0f) flick_power = 8.0f;
+
+        for (int i = 0; i < n_particles; i++) {
+            float ang = (float)(M_PI * sswi_randf(0.28, 0.72));
+            float spd = sswi_randf(18.0f, 34.0f) + flick_power;
+            float px = sswi_randf(min_x, max_x);
+            float py = bar_y - sswi_randf(2.0f, 12.0f);
+            float vx = cosf(ang) * spd + (dx * 0.04f) + (cfg->wind * 2.5f);
+            float vy = -sinf(ang) * spd;
+            float r = sswi_randf(2.2f, 5.2f);
+            float life = sswi_randf(1.6f, 3.0f);
+            float alpha = sswi_randf(0.85f, 1.0f);
+            emit_custom_spray(st, px, py, vx, vy, r, life, alpha);
+        }
+        st->drag_snow_gathered = 0.0f;
+        SSWI_LOG("Snow flicked UP! Launched %d particles across x=[%.0f, %.0f]", n_particles, min_x, max_x);
+    } else {
+        // Action B: Horizontal drag without upward flick -> Assemble Snowman!
+        if (span >= 20.0f || fabsf(dx) >= 18.0f || st->drag_snow_gathered >= 4.0f) {
+            // Find slot (empty or oldest)
+            int best_slot = -1;
+            float min_ratio = 2.0f;
+            for (int s = 0; s < MAX_SNOWMEN; s++) {
+                if (!st->snowmen[s].active) {
+                    best_slot = s;
+                    break;
+                }
+                if (st->snowmen[s].melt_ratio < min_ratio) {
+                    min_ratio = st->snowmen[s].melt_ratio;
+                    best_slot = s;
+                }
+            }
+
+            if (best_slot >= 0) {
+                Snowman *sm = &st->snowmen[best_slot];
+                sm->active = true;
+                sm->x = x;
+                sm->y = bar_y;
+                sm->dir = (dx >= 0) ? 1 : -1;
+
+                float size_factor = 0.85f + fminf(st->drag_snow_gathered / 28.0f, 0.45f);
+                sm->base_r = 13.0f * size_factor;
+                sm->mid_r = 8.5f * size_factor;
+                sm->head_r = 5.5f * size_factor;
+
+                sm->wobble = 0.40f * (float)sm->dir;
+                sm->wobble_vel = 15.0f;
+                sm->life = 0.0f;
+                sm->max_life = 180.0f; // Stays for 3 minutes!
+                sm->melt_ratio = 1.0f;
+
+                static const float colors[][3] = {
+                    {0.92f, 0.20f, 0.20f}, // festive red
+                    {0.18f, 0.75f, 0.55f}, // emerald teal
+                    {0.20f, 0.50f, 0.95f}, // royal blue
+                    {0.95f, 0.65f, 0.12f}, // golden orange
+                    {0.72f, 0.25f, 0.82f}  // violet purple
+                };
+                int c_idx = rand() % 5;
+                sm->scarf_r = colors[c_idx][0];
+                sm->scarf_g = colors[c_idx][1];
+                sm->scarf_b = colors[c_idx][2];
+
+                // Spawn little celebratory snow poofs around the snowman's base
+                for (int k = 0; k < 6; k++) {
+                    emit_custom_spray(st,
+                        sm->x + sswi_randf(-sm->base_r, sm->base_r),
+                        bar_y - 2.0f,
+                        sswi_randf(-3.0f, 3.0f),
+                        -sswi_randf(4.0f, 10.0f),
+                        sswi_randf(2.0f, 3.5f),
+                        0.8f, 0.85f);
+                }
+
+                SSWI_LOG("Built snowman at x=%.0f (size=%.2f, dir=%d, gathered=%.1f)",
+                         sm->x, size_factor, sm->dir, st->drag_snow_gathered);
+            }
+            st->drag_snow_gathered = 0.0f;
+        } else {
+            // Micro-tap without drag: restore snow
+            if (st->drag_snow_gathered > 0.0f && (int)x >= 0 && (int)x < inst->width) {
+                st->bar_snow[(int)x] += st->drag_snow_gathered;
+            }
+            st->drag_snow_gathered = 0.0f;
+        }
+    }
+}
+
 static void winter_action(SeasonInstance *inst, const char *action) {
     WinterState *st = (WinterState*)inst->priv;
     if (!st) return;
@@ -608,7 +1070,31 @@ static void winter_action(SeasonInstance *inst, const char *action) {
     } else if (strcmp(action, "clear") == 0) {
         if (st->bar_snow && inst->width > 0) {
             memset(st->bar_snow, 0, sizeof(float) * inst->width);
-            SSWI_LOG("Snow cleared from navigation bar.");
+        }
+        for (int s = 0; s < MAX_SNOWMEN; s++) {
+            st->snowmen[s].active = false;
+        }
+        SSWI_LOG("Snow cleared from navigation bar and snowmen removed.");
+    } else if (strcmp(action, "snowman") == 0) {
+        for (int s = 0; s < MAX_SNOWMEN; s++) {
+            if (!st->snowmen[s].active) {
+                Snowman *sm = &st->snowmen[s];
+                sm->active = true;
+                sm->x = inst->width * 0.5f;
+                sm->y = inst->bar_y;
+                sm->dir = 1;
+                sm->base_r = 13.0f;
+                sm->mid_r = 8.5f;
+                sm->head_r = 5.5f;
+                sm->wobble = 0.40f;
+                sm->wobble_vel = 15.0f;
+                sm->life = 0.0f;
+                sm->max_life = 180.0f;
+                sm->melt_ratio = 1.0f;
+                sm->scarf_r = 0.92f; sm->scarf_g = 0.20f; sm->scarf_b = 0.20f;
+                SSWI_LOG("Manual snowman spawned at center x=%.0f", sm->x);
+                break;
+            }
         }
     }
 }
@@ -634,5 +1120,8 @@ const SeasonOps g_winter_ops = {
     .render = winter_render,
     .resize = winter_resize,
     .action = winter_action,
-    .destroy = winter_destroy
+    .destroy = winter_destroy,
+    .on_pointer_press = winter_on_pointer_press,
+    .on_pointer_release = winter_on_pointer_release,
+    .on_pointer_motion = winter_on_pointer_motion
 };

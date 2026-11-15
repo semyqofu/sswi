@@ -25,6 +25,9 @@ struct SeasonOps {
     void (*resize)(SeasonInstance *inst, int width, int height, float bar_y, int bar_h);
     void (*action)(SeasonInstance *inst, const char *action);
     void (*destroy)(SeasonInstance *inst);
+    void (*on_pointer_press)(SeasonInstance *inst, float x, float y, guint button, double time);
+    void (*on_pointer_release)(SeasonInstance *inst, float x, float y, guint button, double time, const AppConfig *cfg);
+    void (*on_pointer_motion)(SeasonInstance *inst, float x, float y, double time);
 };
 
 // Available seasons

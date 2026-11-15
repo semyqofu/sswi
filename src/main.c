@@ -16,6 +16,7 @@ static void print_usage(const char *prog) {
     printf("  -s, --status         Print current status of the running daemon\n\n");
     printf("Interactive Actions (Winter):\n");
     printf("  -t, --tractor        🚜 Call snowplow tractor to shovel and scatter snow\n");
+    printf("  --snowman            ⛄ Spawn a cute snowman on the navigation bar\n");
     printf("  --toggle             ❄️ Toggle snowfall on/off\n");
     printf("  --enable             Turn snowfall on\n");
     printf("  --disable            Pause snowfall (0.0%% CPU usage)\n");
@@ -94,6 +95,15 @@ int main(int argc, char **argv) {
         }
         if (strcmp(arg, "--clear") == 0) {
             if (ipc_send_command("CLEAR", resp, sizeof(resp))) {
+                printf("%s", resp);
+                return 0;
+            } else {
+                fprintf(stderr, "Error: SSWI daemon is not running.\n");
+                return 1;
+            }
+        }
+        if (strcmp(arg, "--snowman") == 0) {
+            if (ipc_send_command("SNOWMAN", resp, sizeof(resp))) {
                 printf("%s", resp);
                 return 0;
             } else {
