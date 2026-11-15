@@ -839,26 +839,32 @@ static void winter_render(SeasonInstance *inst, cairo_t *cr) {
 
     // --- Pass 3: Tractor Animation ---
     if (st->tractor_active) {
-        // Draw tractor
         draw_tractor_body(cr, st->tractor_x, st->tractor_y, st->tractor_dir, st->wheel_rot, st->beacon_phase);
+    }
 
-        // Draw exhaust smoke puffs
-        for (int i = 0; i < MAX_SMOKE_PARTICLES; i++) {
-            if (st->smoke[i].active) {
-                SmokeParticle *sm = &st->smoke[i];
-                cairo_set_source_rgba(cr, 0.85, 0.88, 0.92, (double)sm->alpha);
-                cairo_arc(cr, (double)sm->x, (double)sm->y, (double)sm->radius, 0, 2.0 * M_PI);
-                cairo_fill(cr);
-            }
+    // --- Pass 3.1: Exhaust Smoke Puffs ---
+    for (int i = 0; i < MAX_SMOKE_PARTICLES; i++) {
+        if (st->smoke[i].active) {
+            SmokeParticle *sm = &st->smoke[i];
+            cairo_set_source_rgba(cr, 0.85, 0.88, 0.92, (double)sm->alpha);
+            cairo_arc(cr, (double)sm->x, (double)sm->y, (double)sm->radius, 0, 2.0 * M_PI);
+            cairo_fill(cr);
         }
+    }
 
-        // Draw snow spray fountain particles
-        for (int i = 0; i < MAX_SPRAY_PARTICLES; i++) {
-            if (st->spray[i].active) {
-                SprayParticle *sp = &st->spray[i];
-                cairo_set_source_rgba(cr, 1.0, 1.0, 1.0, (double)sp->alpha);
-                cairo_arc(cr, (double)sp->x, (double)sp->y, (double)sp->radius, 0, 2.0 * M_PI);
-                cairo_fill(cr);
+    // --- Pass 3.2: Snow Spray Fountain Particles (Tractor plow, Mouse swipe-up flick, or Snowman poofs) ---
+    for (int i = 0; i < MAX_SPRAY_PARTICLES; i++) {
+        if (st->spray[i].active) {
+            SprayParticle *sp = &st->spray[i];
+            cairo_set_source_rgba(cr, 1.0, 1.0, 1.0, (double)sp->alpha);
+            cairo_arc(cr, (double)sp->x, (double)sp->y, (double)sp->radius, 0, 2.0 * M_PI);
+            cairo_fill_preserve(cr);
+            if (sp->radius > 3.2f && sp->alpha > 0.35f) {
+                cairo_set_source_rgba(cr, 0.82, 0.92, 1.0, (double)sp->alpha * 0.75);
+                cairo_set_line_width(cr, 0.8);
+                cairo_stroke(cr);
+            } else {
+                cairo_new_path(cr);
             }
         }
     }
@@ -942,9 +948,9 @@ static void winter_on_pointer_release(SeasonInstance *inst, float x, float y, gu
     float span = st->drag_max_x - st->drag_min_x;
 
     // Upward flick detection:
-    // Either fast upward velocity (vel_y < -200 px/s) OR ended noticeably higher than start (dy < -20px)
-    // OR jerked up from lowest point reached (drag_max_y - y > 22px)
-    bool is_flick_up = (dy <= -20.0f) || (st->drag_vel_y < -200.0f) || (st->drag_max_y - y > 22.0f);
+    // Either fast upward velocity (vel_y < -160 px/s) OR ended noticeably higher than start (dy < -16px)
+    // OR jerked up from lowest point reached (drag_max_y - y > 18px)
+    bool is_flick_up = (dy <= -16.0f) || (st->drag_vel_y < -160.0f) || (st->drag_max_y - y > 18.0f);
 
     if (is_flick_up) {
         // Action A: Upward Snow Splash / Fountain!
@@ -963,8 +969,8 @@ static void winter_on_pointer_release(SeasonInstance *inst, float x, float y, gu
             }
         }
 
-        int n_particles = 30 + (int)(st->drag_snow_gathered * 0.65f);
-        if (n_particles > 85) n_particles = 85;
+        int n_particles = 35 + (int)(st->drag_snow_gathered * 0.7f);
+        if (n_particles > 100) n_particles = 100;
 
         float flick_power = fminf(fabsf(st->drag_vel_y) * 0.035f, 18.0f);
         if (flick_power < 8.0f) flick_power = 8.0f;
