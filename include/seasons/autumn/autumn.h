@@ -26,10 +26,11 @@ typedef struct {
 
 typedef struct {
     float x;
-    float offset_y;     // Jitter relative to bar_y (-3.0f to +5.0f px)
+    float offset_y;     // Jitter relative to bar_y (-2.0f to +3.5f px)
     float size;
-    float angle;
-    int shape_type;
+    float angle;        // Horizontal resting angle
+    float flatness;     // Perspective compression (0.38f to 0.58f)
+    int shape_type;     // 0: maple (5-lobed), 1: oak, 2: birch
     float r, g, b;
     float alpha;
     float life;
