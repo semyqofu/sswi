@@ -26,6 +26,7 @@ static void print_usage(const char *prog) {
     printf("  --density <1-6>      Set snowfall density (1:Zen(25), 2:Very Light(50), 3:Light(100), 4:Med(200), 5:Heavy(400), 6:Blizzard(800))\n");
     printf("  --flakes <N>         Set exact number of snowflakes (e.g. 15, 30, 80)\n");
     printf("  --offset <N>         Set vertical bar offset (default 6 for end4pc rounded dock)\n");
+    printf("  --fps <N>            Set target FPS (0: Monitor Native / VSync, 30, 40, 60)\n");
     printf("  --fountain <0-4>     Set snow flick fountain height (0:Off, 1:Low, 2:Med, 3:High, 4:Max)\n");
     printf("  --wind <0-3>         Set wind force (0:Calm, 1:Breeze, 2:Fresh, 3:Storm)\n");
     printf("  -h, --help           Show this help message\n");

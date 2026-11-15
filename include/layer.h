@@ -10,6 +10,7 @@ typedef struct {
     GdkMonitor *monitor;
     char monitor_name[64];
     char monitor_model[64];
+    int refresh_rate;           // Native refresh rate in Hz (e.g. 60, 100, 144)
     SeasonInstance *season_inst;
     guint tick_id;
     double last_time;
@@ -18,6 +19,9 @@ typedef struct {
     float bar_y;
     int bar_h;
     bool is_fullscreen;
+    int frame_count;
+    double fps_timer;
+    double measured_fps;
 } LayerWindow;
 
 typedef struct {

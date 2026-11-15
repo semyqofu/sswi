@@ -447,20 +447,65 @@ void tray_rebuild_menu(void) {
     GtkWidget *fps_menu = gtk_menu_new();
     gtk_menu_item_set_submenu(GTK_MENU_ITEM(item_fps), fps_menu);
 
+    // Detect connected monitors refresh rates for dynamic menu label
+    char auto_label[128] = "📺 По частоте монитора (VSync)";
+    GdkDisplay *display = gdk_display_get_default();
+    if (display) {
+        int n_mon = gdk_display_get_n_monitors(display);
+        if (n_mon > 0) {
+            char rates_buf[64] = "";
+            int prev_hz = -1;
+            bool multiple = false;
+            for (int m = 0; m < n_mon; m++) {
+                GdkMonitor *mon = gdk_display_get_monitor(display, m);
+                int mhz = gdk_monitor_get_refresh_rate(mon);
+                int hz = mhz > 0 ? (mhz + 500) / 1000 : 60;
+                if (m == 0) {
+                    g_snprintf(rates_buf, sizeof(rates_buf), "%d Гц", hz);
+                    prev_hz = hz;
+                } else if (hz != prev_hz) {
+                    char temp[64];
+                    g_snprintf(temp, sizeof(temp), "%s / %d Гц", rates_buf, hz);
+                    g_strlcpy(rates_buf, temp, sizeof(rates_buf));
+                    multiple = true;
+                }
+            }
+            if (multiple || n_mon > 1) {
+                g_snprintf(auto_label, sizeof(auto_label), "📺 По частоте каждого экрана (%s)", rates_buf);
+            } else {
+                g_snprintf(auto_label, sizeof(auto_label), "📺 По частоте экрана (%s)", rates_buf);
+            }
+        }
+    }
+
     GSList *fps_group = NULL;
-    int fps_options[] = {30, 40, 60};
+    int fps_options[] = {0, 60, 40, 30};
     const char *fps_labels[] = {
-        "30 FPS (Эко-режим, минимум нагрузки)",
+        auto_label,
+        "60 FPS (Стандартный лимит)",
         "40 FPS (Сбалансированный, плавно)",
-        "60 FPS (Максимальная плавность)"
+        "30 FPS (Эко-режим, минимум нагрузки)"
     };
-    for (int i = 0; i < 3; i++) {
+    bool matched = false;
+    for (int i = 0; i < 4; i++) {
         GtkWidget *radio = gtk_radio_menu_item_new_with_label(fps_group, fps_labels[i]);
         fps_group = gtk_radio_menu_item_get_group(GTK_RADIO_MENU_ITEM(radio));
         if (g_config.target_fps == fps_options[i]) {
             gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(radio), TRUE);
+            matched = true;
         }
         g_signal_connect(radio, "toggled", G_CALLBACK(on_fps_changed), GINT_TO_POINTER(fps_options[i]));
+        gtk_menu_shell_append(GTK_MENU_SHELL(fps_menu), radio);
+    }
+
+    // If custom FPS is configured and not in standard list (e.g. 100, 120, 144)
+    if (!matched && g_config.target_fps > 0) {
+        char custom_label[64];
+        g_snprintf(custom_label, sizeof(custom_label), "%d FPS (Пользовательский)", g_config.target_fps);
+        GtkWidget *radio = gtk_radio_menu_item_new_with_label(fps_group, custom_label);
+        fps_group = gtk_radio_menu_item_get_group(GTK_RADIO_MENU_ITEM(radio));
+        gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(radio), TRUE);
+        g_signal_connect(radio, "toggled", G_CALLBACK(on_fps_changed), GINT_TO_POINTER(g_config.target_fps));
         gtk_menu_shell_append(GTK_MENU_SHELL(fps_menu), radio);
     }
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_fps);

@@ -68,7 +68,7 @@ void config_set_defaults(AppConfig *cfg) {
     cfg->panel_height = 40; // Default to 40px
     cfg->panel_offset_y = 6.0f; // Shift down by 6px for rounded dock margin in end4pc
     cfg->panel_at_top = false;
-    cfg->target_fps = 40; // 40 FPS gives smooth animation with < 0.3% system load
+    cfg->target_fps = 0; // 0 = Follow monitor native refresh rates (VSync, 60/100/144+ Hz)
     cfg->fountain_height = 2; // 0=Off, 1=Low(~150px), 2=Medium(~260px, Default), 3=High(~420px), 4=Max(~600px)
 }
 

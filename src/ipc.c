@@ -108,12 +108,27 @@ static void handle_client_command(int client_fd, const char *cmd) {
         layer_manager_set_season(season_name);
         g_snprintf(response, sizeof(response), "OK: Season switched to '%s'\n", g_config.season);
     } else if (strncmp(cmd, "FPS:", 4) == 0) {
-        int f = atoi(cmd + 4);
-        if (f < 15) f = 15;
-        if (f > 120) f = 120;
+        const char *val = cmd + 4;
+        while (*val == ' ') val++;
+        int f = 0;
+        if (g_ascii_strcasecmp(val, "auto") == 0 ||
+            g_ascii_strcasecmp(val, "monitor") == 0 ||
+            g_ascii_strcasecmp(val, "vsync") == 0 ||
+            strcmp(val, "0") == 0) {
+            f = 0;
+        } else {
+            f = atoi(val);
+            if (f > 0 && f < 15) f = 15;
+            if (f > 360) f = 360;
+        }
         g_config.target_fps = f;
         config_save(&g_config);
-        g_snprintf(response, sizeof(response), "OK: Target FPS set to %d\n", f);
+        tray_rebuild_menu();
+        if (f == 0) {
+            g_snprintf(response, sizeof(response), "OK: Target FPS set to 0 (Following monitor native refresh rates / VSync)\n");
+        } else {
+            g_snprintf(response, sizeof(response), "OK: Target FPS set to %d\n", f);
+        }
     } else {
         g_snprintf(response, sizeof(response), "ERR: Unknown command '%s'\n", cmd);
     }

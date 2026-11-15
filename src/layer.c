@@ -37,15 +37,40 @@ static gboolean on_frame_tick(GtkWidget *widget, GdkFrameClock *frame_clock, gpo
     double now = utils_get_time_seconds();
     if (lwin->last_time <= 0.0) {
         lwin->last_time = now;
+        lwin->fps_timer = now;
+        lwin->frame_count = 0;
     }
     double dt = now - lwin->last_time;
-    double min_interval = 1.0 / (double)(g_config.target_fps > 0 ? g_config.target_fps : 40);
+    if (dt <= 0.0) return G_SOURCE_CONTINUE;
+
+    // Frame rate determination:
+    // If g_config.target_fps <= 0: follow this monitor's native refresh rate (e.g. 100Hz on mon1, 60Hz on mon0)
+    // If g_config.target_fps > 0: clamp all monitors to the specified target FPS (e.g. 30, 40, 60)
+    int target_hz = g_config.target_fps;
+    if (target_hz <= 0) {
+        target_hz = lwin->refresh_rate > 0 ? lwin->refresh_rate : 60;
+    }
+
+    // Safety guard interval: 88% of target frame period to filter out duplicate/spurious ticks
+    // while never skipping a legitimate vblank tick due to microsecond clock jitter
+    double min_interval = (1.0 / (double)target_hz) * 0.88;
     if (dt < min_interval) {
         return G_SOURCE_CONTINUE;
     }
     lwin->last_time = now;
 
-    lwin->season_inst->ops->update(lwin->season_inst, dt, &g_config);
+    // Track actual FPS per monitor for diagnostics
+    lwin->frame_count++;
+    if (now - lwin->fps_timer >= 2.0) {
+        lwin->measured_fps = (double)lwin->frame_count / (now - lwin->fps_timer);
+        lwin->frame_count = 0;
+        lwin->fps_timer = now;
+    }
+
+    // Protect physics simulation from huge delta jumps (e.g. after sleep or heavy stall)
+    double sim_dt = dt > 0.08 ? 0.08 : dt;
+
+    lwin->season_inst->ops->update(lwin->season_inst, sim_dt, &g_config);
     if (fabsf(lwin->bar_y - lwin->season_inst->bar_y) > 0.8f) {
         lwin->bar_y = lwin->season_inst->bar_y;
         layer_window_update_input_region(lwin);
@@ -154,13 +179,20 @@ static void on_size_allocate(GtkWidget *widget, GtkAllocation *alloc, gpointer u
     float target_y = lwin->is_fullscreen ? (float)h : (float)(h - bar_h + g_config.panel_offset_y);
     if (target_y > (float)h) target_y = (float)h;
 
+    if (lwin->monitor) {
+        int rate_mhz = gdk_monitor_get_refresh_rate(lwin->monitor);
+        if (rate_mhz > 0) {
+            lwin->refresh_rate = (rate_mhz + 500) / 1000;
+        }
+    }
+
     const SeasonOps *ops = season_get_ops(g_config.season);
     if (!lwin->season_inst) {
         lwin->season_inst = ops->create(w, h, target_y, bar_h);
         lwin->season_inst->target_bar_y = target_y;
         lwin->season_inst->is_fullscreen = lwin->is_fullscreen;
-        SSWI_LOG("Created %s season on monitor %s (%dx%d, bar_y=%.0f, fs=%d)",
-                 ops->name, lwin->monitor_name, w, h, target_y, lwin->is_fullscreen);
+        SSWI_LOG("Created %s season on monitor %s (%dx%d @ %dHz, bar_y=%.0f, fs=%d)",
+                 ops->name, lwin->monitor_name, w, h, lwin->refresh_rate, target_y, lwin->is_fullscreen);
     } else {
         lwin->season_inst->ops->resize(lwin->season_inst, w, h, target_y, bar_h);
     }
@@ -176,6 +208,9 @@ static void on_window_realize(GtkWidget *widget, gpointer user_data) {
 static LayerWindow* create_layer_window(GdkMonitor *monitor) {
     LayerWindow *lwin = (LayerWindow*)g_malloc0(sizeof(LayerWindow));
     lwin->monitor = monitor;
+
+    int rate_mhz = gdk_monitor_get_refresh_rate(monitor);
+    lwin->refresh_rate = rate_mhz > 0 ? (rate_mhz + 500) / 1000 : 60;
 
     const char *model = gdk_monitor_get_model(monitor);
     if (model) {
@@ -237,6 +272,7 @@ static void on_monitor_added(GdkDisplay *display, GdkMonitor *monitor, gpointer 
     SSWI_LOG("Monitor connected, creating overlay surface...");
     LayerWindow *lwin = create_layer_window(monitor);
     g_layer_mgr.windows = g_list_append(g_layer_mgr.windows, lwin);
+    tray_rebuild_menu();
 }
 
 static void on_monitor_removed(GdkDisplay *display, GdkMonitor *monitor, gpointer user_data) {
@@ -259,6 +295,7 @@ static void on_monitor_removed(GdkDisplay *display, GdkMonitor *monitor, gpointe
         }
         iter = iter->next;
     }
+    tray_rebuild_menu();
 }
 
 void layer_manager_update_fullscreen(void) {
