@@ -780,7 +780,7 @@ static void winter_render(SeasonInstance *inst, cairo_t *cr) {
         }
 
         if (max_h > 0.5f) {
-            float base_y = bar_y + 4.0f;
+            float base_y = bar_y + 8.0f;
             if (base_y > (float)inst->height) base_y = (float)inst->height;
 
             cairo_pattern_t *grad = cairo_pattern_create_linear(0, bar_y - st->max_snow_height, 0, base_y);

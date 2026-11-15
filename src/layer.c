@@ -80,6 +80,18 @@ static gboolean on_frame_tick(GtkWidget *widget, GdkFrameClock *frame_clock, gpo
     return G_SOURCE_CONTINUE;
 }
 
+float layer_calculate_target_bar_y(int height, int bar_h, bool is_fullscreen) {
+    if (is_fullscreen) {
+        // Lift baseline by 4px in fullscreen so snow mounds and fallen particles don't drop below the display bezel
+        float target = (float)height - 4.0f;
+        if (target < 0.0f) target = 0.0f;
+        return target;
+    }
+    float target = (float)(height - bar_h + g_config.panel_offset_y);
+    if (target > (float)height) target = (float)height;
+    return target;
+}
+
 void layer_window_update_input_region(LayerWindow *lwin) {
     if (!lwin || !lwin->window) return;
     if (!gtk_widget_get_realized(lwin->window)) return;
@@ -176,8 +188,7 @@ static void on_size_allocate(GtkWidget *widget, GtkAllocation *alloc, gpointer u
     lwin->bar_y = (float)bar_y;
     lwin->bar_h = bar_h;
 
-    float target_y = lwin->is_fullscreen ? (float)h : (float)(h - bar_h + g_config.panel_offset_y);
-    if (target_y > (float)h) target_y = (float)h;
+    float target_y = layer_calculate_target_bar_y(h, bar_h, lwin->is_fullscreen);
 
     if (lwin->monitor) {
         int rate_mhz = gdk_monitor_get_refresh_rate(lwin->monitor);
@@ -317,16 +328,14 @@ void layer_manager_update_fullscreen(void) {
         }
 
         if (lwin->height > 200) {
-            float target = fs ? (float)lwin->height : (float)(lwin->height - lwin->bar_h + g_config.panel_offset_y);
-            if (target > (float)lwin->height) target = (float)lwin->height;
+            float target = layer_calculate_target_bar_y(lwin->height, lwin->bar_h, fs);
             lwin->season_inst->target_bar_y = target;
         }
 
         if (fs != lwin->is_fullscreen) {
             lwin->is_fullscreen = fs;
             lwin->season_inst->is_fullscreen = fs;
-            float target = fs ? (float)lwin->height : (float)(lwin->height - lwin->bar_h + g_config.panel_offset_y);
-            if (target > (float)lwin->height) target = (float)lwin->height;
+            float target = layer_calculate_target_bar_y(lwin->height, lwin->bar_h, fs);
             lwin->season_inst->target_bar_y = target;
             SSWI_LOG("Monitor '%s' (%s) fullscreen -> %s (bar_y target: %.1f)",
                      lwin->monitor_name, lwin->monitor_model, fs ? "ON" : "OFF", target);
@@ -463,8 +472,7 @@ void layer_manager_set_season(const char *name) {
             bar_h = detected_h;
             lwin->bar_h = bar_h;
         }
-        float target_y = lwin->is_fullscreen ? (float)h : (float)(h - bar_h + g_config.panel_offset_y);
-        if (target_y > (float)h) target_y = (float)h;
+        float target_y = layer_calculate_target_bar_y(h, bar_h, lwin->is_fullscreen);
 
         lwin->season_inst = ops->create(w, h, target_y, bar_h);
         lwin->season_inst->target_bar_y = target_y;

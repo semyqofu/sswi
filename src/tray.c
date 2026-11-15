@@ -108,8 +108,7 @@ static void on_panel_offset_changed(GtkRadioMenuItem *item, gpointer user_data) 
     for (GList *l = g_layer_mgr.windows; l != NULL; l = l->next) {
         LayerWindow *lwin = (LayerWindow*)l->data;
         if (lwin && lwin->season_inst) {
-            float target = lwin->is_fullscreen ? (float)lwin->height : (float)(lwin->height - lwin->bar_h + g_config.panel_offset_y);
-            if (target > (float)lwin->height) target = (float)lwin->height;
+            float target = layer_calculate_target_bar_y(lwin->height, lwin->bar_h, lwin->is_fullscreen);
             lwin->season_inst->target_bar_y = target;
         }
     }
@@ -135,8 +134,7 @@ static void on_panel_height_changed(GtkRadioMenuItem *item, gpointer user_data) 
         lwin->bar_y = (float)bar_y;
         lwin->bar_h = bar_h;
 
-        float target = lwin->is_fullscreen ? (float)lwin->height : (float)(lwin->height - bar_h + g_config.panel_offset_y);
-        if (target > (float)lwin->height) target = (float)lwin->height;
+        float target = layer_calculate_target_bar_y(lwin->height, bar_h, lwin->is_fullscreen);
 
         if (lwin->season_inst) {
             lwin->season_inst->target_bar_y = target;

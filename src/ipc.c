@@ -79,8 +79,7 @@ static void handle_client_command(int client_fd, const char *cmd) {
         for (GList *l = g_layer_mgr.windows; l != NULL; l = l->next) {
             LayerWindow *lwin = (LayerWindow*)l->data;
             if (lwin && lwin->season_inst) {
-                float target = lwin->is_fullscreen ? (float)lwin->height : (float)(lwin->height - lwin->bar_h + g_config.panel_offset_y);
-                if (target > (float)lwin->height) target = (float)lwin->height;
+                float target = layer_calculate_target_bar_y(lwin->height, lwin->bar_h, lwin->is_fullscreen);
                 lwin->season_inst->target_bar_y = target;
             }
         }
