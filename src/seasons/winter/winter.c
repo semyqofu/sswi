@@ -755,6 +755,7 @@ static void winter_render(SeasonInstance *inst, cairo_t *cr) {
     cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
     cairo_paint(cr);
     cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
+    cairo_set_antialias(cr, CAIRO_ANTIALIAS_GRAY);
 
     int count = st->active_flakes_count;
     int width = inst->width;

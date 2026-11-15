@@ -242,13 +242,8 @@ static void render_falling_petal(cairo_t *cr, float x, float y, float size, floa
 
     cairo_set_source(cr, pat);
     draw_sakura_petal_path(cr, size);
-    cairo_fill_preserve(cr);
+    cairo_fill(cr);
     cairo_pattern_destroy(pat);
-
-    // Subtle edge highlight
-    cairo_set_source_rgba(cr, 1.0f, 0.85f, 0.92f, a * 0.35f);
-    cairo_set_line_width(cr, 0.75f);
-    cairo_stroke(cr);
 
     cairo_restore(cr);
 }
@@ -258,15 +253,7 @@ static void render_landed_petal(cairo_t *cr, float x, float y, float size, float
     cairo_save(cr);
     cairo_translate(cr, x, y);
 
-    // 1. Soft delicate drop shadow under the resting petal
-    cairo_save(cr);
-    cairo_scale(cr, size * 0.85f, size * 0.28f);
-    cairo_set_source_rgba(cr, 0.0, 0.0, 0.0, 0.16f * a);
-    cairo_arc(cr, 0, 1.6f, 1.0, 0, 2 * M_PI);
-    cairo_fill(cr);
-    cairo_restore(cr);
-
-    // 2. Rotate with gentle natural tilt and flatten for horizontal resting perspective
+    // Rotate with gentle natural tilt and flatten for horizontal resting perspective
     cairo_rotate(cr, angle);
     cairo_scale(cr, 1.0f, flatness);
 
@@ -277,13 +264,8 @@ static void render_landed_petal(cairo_t *cr, float x, float y, float size, float
 
     cairo_set_source(cr, pat);
     draw_sakura_petal_path(cr, size);
-    cairo_fill_preserve(cr);
+    cairo_fill(cr);
     cairo_pattern_destroy(pat);
-
-    // Delicate translucent border
-    cairo_set_source_rgba(cr, 1.0f, 0.80f, 0.88f, a * 0.30f);
-    cairo_set_line_width(cr, 0.75f);
-    cairo_stroke(cr);
 
     cairo_restore(cr);
 }
@@ -292,7 +274,10 @@ static void spring_render(SeasonInstance *inst, cairo_t *cr) {
     if (!inst || !inst->priv) return;
     SpringState *st = (SpringState*)inst->priv;
 
+    cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
+    cairo_paint(cr);
     cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
+    cairo_set_antialias(cr, CAIRO_ANTIALIAS_GRAY);
 
     // 1. Render all landed petals resting cleanly and naturally on the dock
     if (inst->bar_y > 0 && inst->bar_y < (float)inst->height) {

@@ -352,13 +352,8 @@ static void render_falling_leaf(cairo_t *cr, float x, float y, float s, float an
     } else {
         draw_birch_leaf_path(cr, s);
     }
-    cairo_fill_preserve(cr);
+    cairo_fill(cr);
     cairo_pattern_destroy(pat);
-
-    // Subtle edge highlight
-    cairo_set_source_rgba(cr, 1.0f, 0.85f, 0.40f, a * 0.28f);
-    cairo_set_line_width(cr, 0.8f);
-    cairo_stroke(cr);
 
     // Leaf veins
     draw_leaf_veins(cr, s, shape_type, r, g, b, a);
@@ -370,15 +365,7 @@ static void render_landed_leaf(cairo_t *cr, float x, float y, float s, float ang
     cairo_save(cr);
     cairo_translate(cr, x, y);
 
-    // 1. Soft contact shadow on dock
-    cairo_save(cr);
-    cairo_scale(cr, s * 0.90f, s * 0.30f);
-    cairo_set_source_rgba(cr, 0.0, 0.0, 0.0, 0.18f * a);
-    cairo_arc(cr, 0, 1.8f, 1.0, 0, 2 * M_PI);
-    cairo_fill(cr);
-    cairo_restore(cr);
-
-    // 2. Rotate with gentle tilt and flatten for horizontal resting perspective
+    // Rotate with gentle tilt and flatten for horizontal resting perspective
     cairo_rotate(cr, angle);
     cairo_scale(cr, 1.0f, flatness);
 
@@ -395,12 +382,8 @@ static void render_landed_leaf(cairo_t *cr, float x, float y, float s, float ang
     } else {
         draw_birch_leaf_path(cr, s);
     }
-    cairo_fill_preserve(cr);
+    cairo_fill(cr);
     cairo_pattern_destroy(pat);
-
-    cairo_set_source_rgba(cr, 1.0f, 0.80f, 0.40f, a * 0.25f);
-    cairo_set_line_width(cr, 0.75f);
-    cairo_stroke(cr);
 
     draw_leaf_veins(cr, s, shape_type, r, g, b, a);
 
@@ -411,7 +394,10 @@ static void autumn_render(SeasonInstance *inst, cairo_t *cr) {
     if (!inst || !inst->priv) return;
     AutumnState *st = (AutumnState*)inst->priv;
 
+    cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
+    cairo_paint(cr);
     cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
+    cairo_set_antialias(cr, CAIRO_ANTIALIAS_GRAY);
 
     // 1. Render all landed leaves on dock (clean, no artificial lines!)
     if (inst->bar_y > 0 && inst->bar_y < (float)inst->height) {

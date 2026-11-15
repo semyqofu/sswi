@@ -128,7 +128,10 @@ static void summer_render(SeasonInstance *inst, cairo_t *cr) {
     if (!inst || !inst->priv) return;
     SummerState *st = (SummerState*)inst->priv;
 
+    cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
+    cairo_paint(cr);
     cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
+    cairo_set_antialias(cr, CAIRO_ANTIALIAS_GRAY);
 
     for (int i = 0; i < st->active_particles_count; i++) {
         SummerParticle *p = &st->particles[i];
