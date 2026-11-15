@@ -47,10 +47,11 @@ static void handle_client_command(int client_fd, const char *cmd) {
         g_snprintf(response, sizeof(response), "OK: Snow drifts cleared from bar\n");
     } else if (strncmp(cmd, "STATUS", 6) == 0) {
         g_snprintf(response, sizeof(response),
-            "Season: %s | Enabled: %s | Density: %d (%d flakes) | Wind: %.2f | Accumulation: %s\n",
+            "Season: %s | Enabled: %s | Density: %d (%d flakes) | Wind: %.2f | Bar: %dpx (+%.1fpx) | Accumulation: %s\n",
             g_config.season, g_config.enabled ? "yes" : "no",
             g_config.density, g_config.max_flakes,
-            g_config.wind, g_config.snow_accumulation ? "on" : "off");
+            g_config.wind, g_config.panel_height, g_config.panel_offset_y,
+            g_config.snow_accumulation ? "on" : "off");
     } else if (strncmp(cmd, "QUIT", 4) == 0) {
         g_snprintf(response, sizeof(response), "OK: Shutting down SSWI daemon\n");
         write(client_fd, response, strlen(response));
@@ -67,6 +68,19 @@ static void handle_client_command(int client_fd, const char *cmd) {
         config_set_exact_flakes(&g_config, n);
         config_save(&g_config);
         g_snprintf(response, sizeof(response), "OK: Snowflakes set to %d flakes\n", g_config.max_flakes);
+    } else if (strncmp(cmd, "OFFSET:", 7) == 0) {
+        float off = (float)atof(cmd + 7);
+        g_config.panel_offset_y = off;
+        config_save(&g_config);
+        for (GList *l = g_layer_mgr.windows; l != NULL; l = l->next) {
+            LayerWindow *lwin = (LayerWindow*)l->data;
+            if (lwin && lwin->season_inst) {
+                float target = lwin->is_fullscreen ? (float)lwin->height : (float)(lwin->height - lwin->bar_h + g_config.panel_offset_y);
+                if (target > (float)lwin->height) target = (float)lwin->height;
+                lwin->season_inst->target_bar_y = target;
+            }
+        }
+        g_snprintf(response, sizeof(response), "OK: Panel offset set to +%.1f px\n", off);
     } else if (strncmp(cmd, "WIND:", 5) == 0) {
         float w = (float)atof(cmd + 5);
         g_config.wind = w;

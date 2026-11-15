@@ -16,6 +16,7 @@ typedef struct {
     bool auto_tractor;        // Auto summon tractor when mounds are big
     float auto_tractor_thresh;// Height threshold for auto tractor
     int panel_height;         // 0 = auto-detect, or >0 (e.g. 40)
+    float panel_offset_y;     // Vertical offset in pixels (e.g. +4px for rounded dock margin)
     bool panel_at_top;        // false = bottom, true = top
     int target_fps;           // default 40
 } AppConfig;

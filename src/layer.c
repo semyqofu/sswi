@@ -64,7 +64,8 @@ static void on_size_allocate(GtkWidget *widget, GtkAllocation *alloc, gpointer u
     lwin->bar_y = (float)bar_y;
     lwin->bar_h = bar_h;
 
-    float target_y = lwin->is_fullscreen ? (float)h : (float)(h - bar_h);
+    float target_y = lwin->is_fullscreen ? (float)h : (float)(h - bar_h + g_config.panel_offset_y);
+    if (target_y > (float)h) target_y = (float)h;
 
     const SeasonOps *ops = season_get_ops(g_config.season);
     if (!lwin->season_inst) {
@@ -183,16 +184,18 @@ void layer_manager_update_fullscreen(void) {
         }
 
         if (lwin->height > 200) {
-            float target = fs ? (float)lwin->height : (float)(lwin->height - lwin->bar_h);
+            float target = fs ? (float)lwin->height : (float)(lwin->height - lwin->bar_h + g_config.panel_offset_y);
+            if (target > (float)lwin->height) target = (float)lwin->height;
             lwin->season_inst->target_bar_y = target;
         }
 
         if (fs != lwin->is_fullscreen) {
             lwin->is_fullscreen = fs;
             lwin->season_inst->is_fullscreen = fs;
-            float target = fs ? (float)lwin->height : (float)(lwin->height - lwin->bar_h);
+            float target = fs ? (float)lwin->height : (float)(lwin->height - lwin->bar_h + g_config.panel_offset_y);
+            if (target > (float)lwin->height) target = (float)lwin->height;
             lwin->season_inst->target_bar_y = target;
-            SSWI_LOG("Monitor '%s' (%s) fullscreen -> %s (bar_y target: %.0f)",
+            SSWI_LOG("Monitor '%s' (%s) fullscreen -> %s (bar_y target: %.1f)",
                      lwin->monitor_name, lwin->monitor_model, fs ? "ON" : "OFF", target);
         }
     }

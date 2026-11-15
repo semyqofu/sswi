@@ -61,6 +61,23 @@ static void on_fps_changed(GtkRadioMenuItem *item, gpointer user_data) {
     SSWI_LOG("Target FPS set to: %d", fps_val);
 }
 
+static void on_panel_offset_changed(GtkRadioMenuItem *item, gpointer user_data) {
+    if (!gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(item))) return;
+    int offset_val = GPOINTER_TO_INT(user_data);
+    g_config.panel_offset_y = (float)offset_val;
+    config_save(&g_config);
+    SSWI_LOG("Panel vertical offset set to: +%d px", offset_val);
+
+    for (GList *l = g_layer_mgr.windows; l != NULL; l = l->next) {
+        LayerWindow *lwin = (LayerWindow*)l->data;
+        if (lwin && lwin->season_inst) {
+            float target = lwin->is_fullscreen ? (float)lwin->height : (float)(lwin->height - lwin->bar_h + g_config.panel_offset_y);
+            if (target > (float)lwin->height) target = (float)lwin->height;
+            lwin->season_inst->target_bar_y = target;
+        }
+    }
+}
+
 static void on_panel_height_changed(GtkRadioMenuItem *item, gpointer user_data) {
     if (!gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(item))) return;
     int height_val = GPOINTER_TO_INT(user_data);
@@ -72,13 +89,16 @@ static void on_panel_height_changed(GtkRadioMenuItem *item, gpointer user_data) 
     for (GList *l = g_layer_mgr.windows; l != NULL; l = l->next) {
         LayerWindow *lwin = (LayerWindow*)l->data;
         if (lwin) {
-            int bar_y = lwin->height - 63;
-            int bar_h = 63;
+            int bar_y = lwin->height - 40 + (int)g_config.panel_offset_y;
+            int bar_h = 40;
             utils_detect_bar(lwin->monitor_name, lwin->height, &bar_y, &bar_h);
-            lwin->bar_y = bar_y;
+            lwin->bar_y = (float)bar_y;
             lwin->bar_h = bar_h;
+            float target = lwin->is_fullscreen ? (float)lwin->height : (float)(lwin->height - bar_h + g_config.panel_offset_y);
+            if (target > (float)lwin->height) target = (float)lwin->height;
             if (lwin->season_inst) {
-                lwin->season_inst->ops->resize(lwin->season_inst, lwin->width, lwin->height, bar_y, bar_h);
+                lwin->season_inst->target_bar_y = target;
+                lwin->season_inst->ops->resize(lwin->season_inst, lwin->width, lwin->height, target, bar_h);
             }
         }
     }
@@ -227,7 +247,32 @@ void tray_init(void) {
     }
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_panel);
 
-    // 8. FPS / Performance Submenu
+    // 8. Panel Vertical Offset Submenu
+    GtkWidget *item_offset = gtk_menu_item_new_with_label("📐 Смещение вниз (Закругление дока)");
+    GtkWidget *offset_menu = gtk_menu_new();
+    gtk_menu_item_set_submenu(GTK_MENU_ITEM(item_offset), offset_menu);
+
+    GSList *offset_group = NULL;
+    int offset_options[] = {0, 2, 3, 4, 6};
+    const char *offset_labels[] = {
+        "0 px (Без смещения)",
+        "+2 px",
+        "+3 px (Закругление дока)",
+        "+4 px (Рекомендуется для end4pc)",
+        "+6 px"
+    };
+    for (int i = 0; i < 5; i++) {
+        GtkWidget *radio = gtk_radio_menu_item_new_with_label(offset_group, offset_labels[i]);
+        offset_group = gtk_radio_menu_item_get_group(GTK_RADIO_MENU_ITEM(radio));
+        if ((int)g_config.panel_offset_y == offset_options[i]) {
+            gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(radio), TRUE);
+        }
+        g_signal_connect(radio, "toggled", G_CALLBACK(on_panel_offset_changed), GINT_TO_POINTER(offset_options[i]));
+        gtk_menu_shell_append(GTK_MENU_SHELL(offset_menu), radio);
+    }
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_offset);
+
+    // 9. FPS / Performance Submenu
     GtkWidget *item_fps = gtk_menu_item_new_with_label("⚡ Частота кадров (FPS / Нагрузка)");
     GtkWidget *fps_menu = gtk_menu_new();
     gtk_menu_item_set_submenu(GTK_MENU_ITEM(item_fps), fps_menu);

@@ -19,22 +19,22 @@ bool utils_detect_bar(const char *monitor_name, int mon_height, int *out_bar_y, 
     // If user explicitly configured panel height > 0, respect it
     if (g_config.panel_height > 0) {
         *out_bar_h = g_config.panel_height;
-        *out_bar_y = g_config.panel_at_top ? 0 : (mon_height - *out_bar_h);
+        *out_bar_y = g_config.panel_at_top ? (int)g_config.panel_offset_y : (mon_height - *out_bar_h + (int)g_config.panel_offset_y);
         return true;
     }
 
     FILE *fp = popen("hyprctl layers 2>/dev/null", "r");
     if (!fp) {
-        *out_bar_h = 63; // default end4pc quickshell bar height
-        *out_bar_y = mon_height - 63;
+        *out_bar_h = 40;
+        *out_bar_y = mon_height - 40 + (int)g_config.panel_offset_y;
         return false;
     }
 
     char line[512];
     char cur_mon[128] = {0};
     bool found = false;
-    int detected_y = mon_height - 63;
-    int detected_h = 63;
+    int detected_y = mon_height - 40 + (int)g_config.panel_offset_y;
+    int detected_h = 40;
 
     while (fgets(line, sizeof(line), fp)) {
         if (strncmp(line, "Monitor ", 8) == 0) {
@@ -50,9 +50,9 @@ bool utils_detect_bar(const char *monitor_name, int mon_height, int *out_bar_y, 
                     detected_h = h;
                     // In Hyprland, y is global virtual coordinate; relative to monitor bottom:
                     if (y >= mon_height / 2) {
-                        detected_y = mon_height - h;
+                        detected_y = mon_height - h + (int)g_config.panel_offset_y;
                     } else {
-                        detected_y = 0; // top bar
+                        detected_y = (int)g_config.panel_offset_y; // top bar
                     }
                     found = true;
                     if (monitor_name && strcmp(cur_mon, monitor_name) == 0) {
@@ -66,7 +66,8 @@ bool utils_detect_bar(const char *monitor_name, int mon_height, int *out_bar_y, 
 
     *out_bar_h = detected_h;
     *out_bar_y = detected_y;
-    SSWI_LOG("Bar detected for monitor '%s': y=%d, h=%d", monitor_name ? monitor_name : "all", detected_y, detected_h);
+    SSWI_LOG("Bar detected for monitor '%s': y=%d, h=%d (offset=+%.1f)",
+             monitor_name ? monitor_name : "all", detected_y, detected_h, g_config.panel_offset_y);
     return found;
 }
 

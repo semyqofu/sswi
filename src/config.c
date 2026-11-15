@@ -66,6 +66,7 @@ void config_set_defaults(AppConfig *cfg) {
     cfg->auto_tractor = true;
     cfg->auto_tractor_thresh = 18.0f;
     cfg->panel_height = 40; // Default to 40px
+    cfg->panel_offset_y = 4.0f; // Shift down by 4px for rounded dock margin in end4pc
     cfg->panel_at_top = false;
     cfg->target_fps = 40; // 40 FPS gives smooth animation with < 0.3% system load
 }
@@ -119,6 +120,8 @@ bool config_load(AppConfig *cfg) {
             cfg->auto_tractor_thresh = (float)g_key_file_get_double(kf, grp, "auto_tractor_thresh", NULL);
         if (g_key_file_has_key(kf, grp, "panel_height", NULL))
             cfg->panel_height = g_key_file_get_integer(kf, grp, "panel_height", NULL);
+        if (g_key_file_has_key(kf, grp, "panel_offset_y", NULL))
+            cfg->panel_offset_y = (float)g_key_file_get_double(kf, grp, "panel_offset_y", NULL);
         if (g_key_file_has_key(kf, grp, "panel_at_top", NULL))
             cfg->panel_at_top = g_key_file_get_boolean(kf, grp, "panel_at_top", NULL);
         if (g_key_file_has_key(kf, grp, "target_fps", NULL))
@@ -150,6 +153,7 @@ bool config_save(const AppConfig *cfg) {
     g_key_file_set_boolean(kf, grp, "auto_tractor", cfg->auto_tractor);
     g_key_file_set_double(kf, grp, "auto_tractor_thresh", (double)cfg->auto_tractor_thresh);
     g_key_file_set_integer(kf, grp, "panel_height", cfg->panel_height);
+    g_key_file_set_double(kf, grp, "panel_offset_y", (double)cfg->panel_offset_y);
     g_key_file_set_boolean(kf, grp, "panel_at_top", cfg->panel_at_top);
     g_key_file_set_integer(kf, grp, "target_fps", cfg->target_fps);
 
