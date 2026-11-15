@@ -1,4 +1,5 @@
 #include "layer.h"
+#include "tray.h"
 #include "utils.h"
 #include "config.h"
 #include <sys/socket.h>
@@ -414,14 +415,23 @@ void layer_manager_set_season(const char *name) {
         }
         int w = lwin->width;
         int h = lwin->height;
-        int bar_h = g_config.panel_height;
+        int bar_h = g_config.panel_height > 0 ? g_config.panel_height : lwin->bar_h;
+        if (bar_h <= 0) {
+            int detected_y = 0, detected_h = 0;
+            utils_detect_bar(lwin->monitor_model, h, &detected_y, &detected_h);
+            bar_h = detected_h;
+            lwin->bar_h = bar_h;
+        }
         float target_y = lwin->is_fullscreen ? (float)h : (float)(h - bar_h + g_config.panel_offset_y);
+        if (target_y > (float)h) target_y = (float)h;
+
         lwin->season_inst = ops->create(w, h, target_y, bar_h);
         lwin->season_inst->target_bar_y = target_y;
         lwin->season_inst->is_fullscreen = lwin->is_fullscreen;
         layer_window_update_input_region(lwin);
         gtk_widget_queue_draw(lwin->darea);
     }
+    tray_rebuild_menu();
     SSWI_LOG("Switched season to '%s'", name);
 }
 

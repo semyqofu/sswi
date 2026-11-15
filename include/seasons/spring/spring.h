@@ -4,6 +4,7 @@
 #include "season.h"
 
 #define MAX_SPRING_PETALS 600
+#define MAX_LANDED_PETALS 450
 
 typedef struct {
     float x;
@@ -24,11 +25,28 @@ typedef struct {
 } SpringPetal;
 
 typedef struct {
-    // Sakura petals pool
+    float x;
+    float offset_y;     // Jitter relative to bar_y (-3.0f to +4.0f px)
+    float size;
+    float angle;
+    float r, g, b;
+    float alpha;
+    float life;
+    float max_life;
+    bool active;
+} LandedPetal;
+
+typedef struct {
+    // Sakura petals pool (falling)
     SpringPetal petals[MAX_SPRING_PETALS];
     int active_petals_count;
 
-    // Bar accumulation (fallen petals & green sprouts)
+    // Landed petals lying on the panel
+    LandedPetal landed[MAX_LANDED_PETALS];
+    int landed_count;
+    int landed_head;
+
+    // Continuous petal bed / mound along the bar
     float *bar_petals;
     int bar_len;
 
@@ -36,6 +54,8 @@ typedef struct {
     bool pointer_down;
     float drag_cur_x;
     float drag_cur_y;
+    float last_drag_x;
+    float last_drag_y;
 
     float elapsed_time;
 } SpringState;

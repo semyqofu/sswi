@@ -4,6 +4,7 @@
 #include "season.h"
 
 #define MAX_AUTUMN_LEAVES 500
+#define MAX_LANDED_LEAVES 350
 
 typedef struct {
     float x;
@@ -24,10 +25,29 @@ typedef struct {
 } AutumnLeaf;
 
 typedef struct {
+    float x;
+    float offset_y;     // Jitter relative to bar_y (-3.0f to +5.0f px)
+    float size;
+    float angle;
+    int shape_type;
+    float r, g, b;
+    float alpha;
+    float life;
+    float max_life;
+    bool active;
+} LandedLeaf;
+
+typedef struct {
+    // Falling leaves pool
     AutumnLeaf leaves[MAX_AUTUMN_LEAVES];
     int active_leaves_count;
 
-    // Bar accumulation (fallen leaf mounds)
+    // Landed leaves on dock
+    LandedLeaf landed[MAX_LANDED_LEAVES];
+    int landed_count;
+    int landed_head;
+
+    // Continuous leaf bed / mound along the bar
     float *bar_leaves;
     int bar_len;
 
@@ -35,6 +55,8 @@ typedef struct {
     bool pointer_down;
     float drag_cur_x;
     float drag_cur_y;
+    float last_drag_x;
+    float last_drag_y;
 
     float elapsed_time;
 } AutumnState;

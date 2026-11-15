@@ -15,6 +15,7 @@ typedef struct {
 extern TrayManager g_tray_mgr;
 
 void tray_init(void);
+void tray_rebuild_menu(void);
 void tray_update_ui(void);
 void tray_destroy(void);
 

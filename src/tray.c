@@ -5,12 +5,21 @@
 
 TrayManager g_tray_mgr = {0};
 
-static void on_toggle_snow(GtkCheckMenuItem *item, gpointer user_data) {
+static void on_toggle_active(GtkCheckMenuItem *item, gpointer user_data) {
     gboolean active = gtk_check_menu_item_get_active(item);
     if (active != g_layer_mgr.enabled) {
         layer_manager_set_enabled(active);
         g_config.enabled = active;
         config_save(&g_config);
+    }
+}
+
+static void on_season_changed(GtkRadioMenuItem *item, gpointer user_data) {
+    if (!gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(item))) return;
+    const char *season_name = (const char*)user_data;
+    if (strcmp(g_config.season, season_name) != 0) {
+        layer_manager_set_season(season_name);
+        SSWI_LOG("Season changed from tray to: %s", season_name);
     }
 }
 
@@ -22,8 +31,24 @@ static void on_spawn_snowman(GtkMenuItem *item, gpointer user_data) {
     layer_manager_trigger_action("snowman");
 }
 
-static void on_clear_snow(GtkMenuItem *item, gpointer user_data) {
+static void on_clear_action(GtkMenuItem *item, gpointer user_data) {
     layer_manager_trigger_action("clear");
+}
+
+static void on_spring_breeze(GtkMenuItem *item, gpointer user_data) {
+    layer_manager_trigger_action("breeze");
+}
+
+static void on_spring_bloom(GtkMenuItem *item, gpointer user_data) {
+    layer_manager_trigger_action("bloom");
+}
+
+static void on_summer_swarm(GtkMenuItem *item, gpointer user_data) {
+    layer_manager_trigger_action("swarm");
+}
+
+static void on_autumn_gust(GtkMenuItem *item, gpointer user_data) {
+    layer_manager_trigger_action("gust");
 }
 
 static void on_density_changed(GtkRadioMenuItem *item, gpointer user_data) {
@@ -31,7 +56,7 @@ static void on_density_changed(GtkRadioMenuItem *item, gpointer user_data) {
     int density = GPOINTER_TO_INT(user_data);
     config_apply_density(&g_config, density);
     config_save(&g_config);
-    SSWI_LOG("Density changed to: %d (%d flakes)", density, g_config.max_flakes);
+    SSWI_LOG("Density changed to: %d (%d particles)", density, g_config.max_flakes);
 }
 
 static void on_wind_changed(GtkRadioMenuItem *item, gpointer user_data) {
@@ -48,7 +73,7 @@ static void on_wind_changed(GtkRadioMenuItem *item, gpointer user_data) {
 static void on_toggle_accumulation(GtkCheckMenuItem *item, gpointer user_data) {
     g_config.snow_accumulation = gtk_check_menu_item_get_active(item);
     config_save(&g_config);
-    SSWI_LOG("Snow accumulation: %s", g_config.snow_accumulation ? "ON" : "OFF");
+    SSWI_LOG("Dock accumulation: %s", g_config.snow_accumulation ? "ON" : "OFF");
 }
 
 static void on_toggle_auto_tractor(GtkCheckMenuItem *item, gpointer user_data) {
@@ -63,15 +88,6 @@ static void on_fps_changed(GtkRadioMenuItem *item, gpointer user_data) {
     g_config.target_fps = fps_val;
     config_save(&g_config);
     SSWI_LOG("Target FPS set to: %d", fps_val);
-}
-
-static void on_season_changed(GtkRadioMenuItem *item, gpointer user_data) {
-    if (!gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(item))) return;
-    const char *season_name = (const char*)user_data;
-    if (strcmp(g_config.season, season_name) != 0) {
-        layer_manager_set_season(season_name);
-        SSWI_LOG("Season changed from tray to: %s", season_name);
-    }
 }
 
 static void on_fountain_height_changed(GtkRadioMenuItem *item, gpointer user_data) {
@@ -101,27 +117,32 @@ static void on_panel_offset_changed(GtkRadioMenuItem *item, gpointer user_data) 
 
 static void on_panel_height_changed(GtkRadioMenuItem *item, gpointer user_data) {
     if (!gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(item))) return;
-    int height_val = GPOINTER_TO_INT(user_data);
-    g_config.panel_height = height_val;
+    int panel_h = GPOINTER_TO_INT(user_data);
+    g_config.panel_height = panel_h;
     config_save(&g_config);
-    SSWI_LOG("Panel height set to: %d px (0=auto)", height_val);
+    SSWI_LOG("Panel height set to: %d px", panel_h);
 
-    // Refresh bars on all windows
     for (GList *l = g_layer_mgr.windows; l != NULL; l = l->next) {
         LayerWindow *lwin = (LayerWindow*)l->data;
-        if (lwin) {
-            int bar_y = lwin->height - 40 + (int)g_config.panel_offset_y;
-            int bar_h = 40;
-            utils_detect_bar(lwin->monitor_name, lwin->height, &bar_y, &bar_h);
-            lwin->bar_y = (float)bar_y;
-            lwin->bar_h = bar_h;
-            float target = lwin->is_fullscreen ? (float)lwin->height : (float)(lwin->height - bar_h + g_config.panel_offset_y);
-            if (target > (float)lwin->height) target = (float)lwin->height;
-            if (lwin->season_inst) {
-                lwin->season_inst->target_bar_y = target;
-                lwin->season_inst->ops->resize(lwin->season_inst, lwin->width, lwin->height, target, bar_h);
-            }
+        if (!lwin) continue;
+        int bar_y = 0, bar_h = 0;
+        if (panel_h > 0) {
+            bar_h = panel_h;
+            bar_y = lwin->height - bar_h;
+        } else {
+            utils_detect_bar(lwin->monitor_model, lwin->height, &bar_y, &bar_h);
         }
+        lwin->bar_y = (float)bar_y;
+        lwin->bar_h = bar_h;
+
+        float target = lwin->is_fullscreen ? (float)lwin->height : (float)(lwin->height - bar_h + g_config.panel_offset_y);
+        if (target > (float)lwin->height) target = (float)lwin->height;
+
+        if (lwin->season_inst) {
+            lwin->season_inst->target_bar_y = target;
+            lwin->season_inst->ops->resize(lwin->season_inst, lwin->width, lwin->height, target, bar_h);
+        }
+        layer_window_update_input_region(lwin);
     }
 }
 
@@ -138,44 +159,95 @@ static void on_quit_app(GtkMenuItem *item, gpointer user_data) {
     gtk_main_quit();
 }
 
-void tray_init(void) {
-    AppIndicator *indicator = app_indicator_new(
-        "sswi",
-        "weather-snow",
-        APP_INDICATOR_CATEGORY_APPLICATION_STATUS
-    );
-    app_indicator_set_status(indicator, APP_INDICATOR_STATUS_ACTIVE);
-    app_indicator_set_title(indicator, "SSWI");
-    g_tray_mgr.indicator = indicator;
+void tray_rebuild_menu(void) {
+    if (!g_tray_mgr.menu || !g_tray_mgr.indicator) return;
 
-    GtkWidget *menu = gtk_menu_new();
-    g_tray_mgr.menu = menu;
+    // 1. Update indicator icon based on season
+    if (strcmp(g_config.season, "spring") == 0) {
+        app_indicator_set_icon(g_tray_mgr.indicator, "weather-clear");
+    } else if (strcmp(g_config.season, "summer") == 0) {
+        app_indicator_set_icon(g_tray_mgr.indicator, "weather-clear-night");
+    } else if (strcmp(g_config.season, "autumn") == 0) {
+        app_indicator_set_icon(g_tray_mgr.indicator, "weather-clouds");
+    } else {
+        app_indicator_set_icon(g_tray_mgr.indicator, "weather-snow");
+    }
 
-    // 1. Toggle Snow
-    GtkWidget *item_toggle = gtk_check_menu_item_new_with_label("❄️ Снегопад (Вкл / Выкл)");
+    // 2. Clear current menu items
+    GList *children = gtk_container_get_children(GTK_CONTAINER(g_tray_mgr.menu));
+    for (GList *iter = children; iter != NULL; iter = g_list_next(iter)) {
+        gtk_widget_destroy(GTK_WIDGET(iter->data));
+    }
+    g_list_free(children);
+
+    GtkWidget *menu = g_tray_mgr.menu;
+    bool is_winter = (strcmp(g_config.season, "winter") == 0 || strlen(g_config.season) == 0);
+    bool is_spring = (strcmp(g_config.season, "spring") == 0);
+    bool is_summer = (strcmp(g_config.season, "summer") == 0);
+    bool is_autumn = (strcmp(g_config.season, "autumn") == 0);
+
+    // --- 1. Toggle Active for Current Season ---
+    const char *toggle_label = "❄️ Снегопад (Вкл / Выкл)";
+    if (is_spring) toggle_label = "🌸 Цветение сакуры (Вкл / Выкл)";
+    else if (is_summer) toggle_label = "☀️ Летняя атмосфера (Вкл / Выкл)";
+    else if (is_autumn) toggle_label = "🍂 Осенний листопад (Вкл / Выкл)";
+
+    GtkWidget *item_toggle = gtk_check_menu_item_new_with_label(toggle_label);
     gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(item_toggle), g_config.enabled);
-    g_signal_connect(item_toggle, "toggled", G_CALLBACK(on_toggle_snow), NULL);
+    g_signal_connect(item_toggle, "toggled", G_CALLBACK(on_toggle_active), NULL);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_toggle);
     g_tray_mgr.item_toggle_snow = item_toggle;
 
-    // 2. Call Tractor
-    GtkWidget *item_tractor = gtk_menu_item_new_with_label("🚜 Вызвать снегоуборочный трактор");
-    g_signal_connect(item_tractor, "activate", G_CALLBACK(on_call_tractor), NULL);
-    gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_tractor);
+    // --- 2. Season-Specific Interactive Items ---
+    if (is_winter) {
+        GtkWidget *item_tractor = gtk_menu_item_new_with_label("🚜 Вызвать снегоуборочный трактор");
+        g_signal_connect(item_tractor, "activate", G_CALLBACK(on_call_tractor), NULL);
+        gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_tractor);
 
-    // 2.5 Spawn Snowman
-    GtkWidget *item_snowman = gtk_menu_item_new_with_label("⛄ Слепить снеговика");
-    g_signal_connect(item_snowman, "activate", G_CALLBACK(on_spawn_snowman), NULL);
-    gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_snowman);
+        GtkWidget *item_snowman = gtk_menu_item_new_with_label("⛄ Слепить снеговика");
+        g_signal_connect(item_snowman, "activate", G_CALLBACK(on_spawn_snowman), NULL);
+        gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_snowman);
 
-    // 3. Clear Snow
-    GtkWidget *item_clear = gtk_menu_item_new_with_label("🧹 Счистить снег и снеговиков");
-    g_signal_connect(item_clear, "activate", G_CALLBACK(on_clear_snow), NULL);
-    gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_clear);
+        GtkWidget *item_clear = gtk_menu_item_new_with_label("🧹 Счистить снег и снеговиков");
+        g_signal_connect(item_clear, "activate", G_CALLBACK(on_clear_action), NULL);
+        gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_clear);
+    } else if (is_spring) {
+        GtkWidget *item_breeze = gtk_menu_item_new_with_label("💨 Порыв весеннего ветра (вихрь лепестков)");
+        g_signal_connect(item_breeze, "activate", G_CALLBACK(on_spring_breeze), NULL);
+        gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_breeze);
+
+        GtkWidget *item_bloom = gtk_menu_item_new_with_label("🌱 Распустить цветы на панели");
+        g_signal_connect(item_bloom, "activate", G_CALLBACK(on_spring_bloom), NULL);
+        gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_bloom);
+
+        GtkWidget *item_clear = gtk_menu_item_new_with_label("🧹 Смести лепестки с панели");
+        g_signal_connect(item_clear, "activate", G_CALLBACK(on_clear_action), NULL);
+        gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_clear);
+    } else if (is_summer) {
+        GtkWidget *item_swarm = gtk_menu_item_new_with_label("✨ Приманить светлячков");
+        g_signal_connect(item_swarm, "activate", G_CALLBACK(on_summer_swarm), NULL);
+        gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_swarm);
+
+        GtkWidget *item_breeze = gtk_menu_item_new_with_label("💨 Раздуть пушинки одуванчиков");
+        g_signal_connect(item_breeze, "activate", G_CALLBACK(on_spring_breeze), NULL);
+        gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_breeze);
+
+        GtkWidget *item_clear = gtk_menu_item_new_with_label("🧹 Разогнать частицы");
+        g_signal_connect(item_clear, "activate", G_CALLBACK(on_clear_action), NULL);
+        gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_clear);
+    } else if (is_autumn) {
+        GtkWidget *item_gust = gtk_menu_item_new_with_label("💨 Осенний порыв ветра (листоворот)");
+        g_signal_connect(item_gust, "activate", G_CALLBACK(on_autumn_gust), NULL);
+        gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_gust);
+
+        GtkWidget *item_clear = gtk_menu_item_new_with_label("🧹 Смести листья с панели");
+        g_signal_connect(item_clear, "activate", G_CALLBACK(on_clear_action), NULL);
+        gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_clear);
+    }
 
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new());
 
-    // Season Submenu
+    // --- 3. Season Switcher Submenu ---
     GtkWidget *item_season = gtk_menu_item_new_with_label("🌍 Сезон (Время года)");
     GtkWidget *season_menu = gtk_menu_new();
     gtk_menu_item_set_submenu(GTK_MENU_ITEM(item_season), season_menu);
@@ -199,21 +271,24 @@ void tray_init(void) {
     }
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_season);
 
-    gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new());
+    // --- 4. Density Submenu ---
+    const char *density_title = "🌨️ Интенсивность снега";
+    if (is_spring) density_title = "🌸 Плотность цветения сакуры";
+    else if (is_summer) density_title = "☀️ Количество светлячков и пушинок";
+    else if (is_autumn) density_title = "🍂 Интенсивность листопада";
 
-    // 4. Density Submenu
-    GtkWidget *item_density = gtk_menu_item_new_with_label("🌨️ Интенсивность снега");
+    GtkWidget *item_density = gtk_menu_item_new_with_label(density_title);
     GtkWidget *density_menu = gtk_menu_new();
     gtk_menu_item_set_submenu(GTK_MENU_ITEM(item_density), density_menu);
 
     GSList *density_group = NULL;
     const char *density_labels[] = {
-        "1. Дзен / Минимальный (25 хлопьев)",
-        "2. Очень легкий снежок (50 хлопьев)",
-        "3. Легкий снегопад (100 хлопьев)",
-        "4. Умеренный снегопад (200 хлопьев)",
-        "5. Обильный снег (400 хлопьев)",
-        "6. Зимняя метель (800 хлопьев)"
+        "1. Дзен / Минимальный (25 частиц)",
+        "2. Очень легкий (50 частиц)",
+        "3. Умеренный (100 частиц)",
+        "4. Заметный (200 частиц)",
+        "5. Обильный (400 частиц)",
+        "6. Максимальный (800 частиц)"
     };
     for (int i = 1; i <= 6; i++) {
         GtkWidget *radio = gtk_radio_menu_item_new_with_label(density_group, density_labels[i - 1]);
@@ -226,7 +301,69 @@ void tray_init(void) {
     }
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_density);
 
-    // 5. Wind Submenu
+    // --- 5. Dock Accumulation Submenu (Winter, Spring, Autumn) ---
+    if (is_winter || is_spring || is_autumn) {
+        const char *drifts_title = "🏔️ Сугробы на панели";
+        const char *accum_label = "Накапливать снег на панели";
+        if (is_spring) {
+            drifts_title = "🌸 Оседание лепестков на панели";
+            accum_label = "Оставлять лепестки и ростки на панели";
+        } else if (is_autumn) {
+            drifts_title = "🍂 Опавшие листья на панели";
+            accum_label = "Собирать слой листьев на панели";
+        }
+
+        GtkWidget *item_drifts = gtk_menu_item_new_with_label(drifts_title);
+        GtkWidget *drifts_menu = gtk_menu_new();
+        gtk_menu_item_set_submenu(GTK_MENU_ITEM(item_drifts), drifts_menu);
+
+        GtkWidget *item_acc = gtk_check_menu_item_new_with_label(accum_label);
+        gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(item_acc), g_config.snow_accumulation);
+        g_signal_connect(item_acc, "toggled", G_CALLBACK(on_toggle_accumulation), NULL);
+        gtk_menu_shell_append(GTK_MENU_SHELL(drifts_menu), item_acc);
+        g_tray_mgr.item_accumulate_snow = item_acc;
+
+        if (is_winter) {
+            GtkWidget *item_auto_tr = gtk_check_menu_item_new_with_label("Авто-вызов трактора при завалах");
+            gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(item_auto_tr), g_config.auto_tractor);
+            g_signal_connect(item_auto_tr, "toggled", G_CALLBACK(on_toggle_auto_tractor), NULL);
+            gtk_menu_shell_append(GTK_MENU_SHELL(drifts_menu), item_auto_tr);
+            g_tray_mgr.item_auto_tractor = item_auto_tr;
+        }
+
+        gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_drifts);
+    }
+
+    // --- 6. Winter-Only Fountain Height Submenu ---
+    if (is_winter) {
+        GtkWidget *item_fountain = gtk_menu_item_new_with_label("⛲ Высота взмаха снега (фонтан)");
+        GtkWidget *fountain_menu = gtk_menu_new();
+        gtk_menu_item_set_submenu(GTK_MENU_ITEM(item_fountain), fountain_menu);
+
+        GSList *fountain_group = NULL;
+        int fountain_options[] = {1, 2, 3, 4, 0};
+        const char *fountain_labels[] = {
+            "1. Компактная (~150 px)",
+            "2. Умеренная (~260 px, По умолчанию)",
+            "3. Высокая (~420 px)",
+            "4. Максимальная (~600 px)",
+            "0. Отключить взмах"
+        };
+        for (int i = 0; i < 5; i++) {
+            GtkWidget *radio = gtk_radio_menu_item_new_with_label(fountain_group, fountain_labels[i]);
+            fountain_group = gtk_radio_menu_item_get_group(GTK_RADIO_MENU_ITEM(radio));
+            if (g_config.fountain_height == fountain_options[i]) {
+                gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(radio), TRUE);
+            }
+            g_signal_connect(radio, "toggled", G_CALLBACK(on_fountain_height_changed), GINT_TO_POINTER(fountain_options[i]));
+            gtk_menu_shell_append(GTK_MENU_SHELL(fountain_menu), radio);
+        }
+        gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_fountain);
+    }
+
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new());
+
+    // --- 7. Wind Submenu ---
     GtkWidget *item_wind = gtk_menu_item_new_with_label("🌬️ Сила ветра");
     GtkWidget *wind_menu = gtk_menu_new();
     gtk_menu_item_set_submenu(GTK_MENU_ITEM(item_wind), wind_menu);
@@ -235,8 +372,8 @@ void tray_init(void) {
     const char *wind_labels[] = {
         "🍃 Штиль (падают вертикально)",
         "💨 Легкий бриз (мягкий дрейф)",
-        "🌪️ Свежий ветер (наклонный снег)",
-        "❄️ Штормовой ветер"
+        "🌪️ Свежий ветер (наклонное движение)",
+        "🌬️ Штормовой ветер"
     };
     int current_wind_idx = 1;
     if (g_config.wind < 0.2f) current_wind_idx = 0;
@@ -255,26 +392,7 @@ void tray_init(void) {
     }
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_wind);
 
-    // 6. Snow Drifts / Accumulation Submenu
-    GtkWidget *item_drifts = gtk_menu_item_new_with_label("🏔️ Сугробы на панели");
-    GtkWidget *drifts_menu = gtk_menu_new();
-    gtk_menu_item_set_submenu(GTK_MENU_ITEM(item_drifts), drifts_menu);
-
-    GtkWidget *item_acc = gtk_check_menu_item_new_with_label("Накапливать снег на панели");
-    gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(item_acc), g_config.snow_accumulation);
-    g_signal_connect(item_acc, "toggled", G_CALLBACK(on_toggle_accumulation), NULL);
-    gtk_menu_shell_append(GTK_MENU_SHELL(drifts_menu), item_acc);
-    g_tray_mgr.item_accumulate_snow = item_acc;
-
-    GtkWidget *item_auto_tr = gtk_check_menu_item_new_with_label("Авто-вызов трактора при завалах");
-    gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(item_auto_tr), g_config.auto_tractor);
-    g_signal_connect(item_auto_tr, "toggled", G_CALLBACK(on_toggle_auto_tractor), NULL);
-    gtk_menu_shell_append(GTK_MENU_SHELL(drifts_menu), item_auto_tr);
-    g_tray_mgr.item_auto_tractor = item_auto_tr;
-
-    gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_drifts);
-
-    // 7. Panel Height Submenu
+    // --- 8. Panel Height Submenu ---
     GtkWidget *item_panel = gtk_menu_item_new_with_label("📏 Высота панели");
     GtkWidget *panel_menu = gtk_menu_new();
     gtk_menu_item_set_submenu(GTK_MENU_ITEM(item_panel), panel_menu);
@@ -299,7 +417,7 @@ void tray_init(void) {
     }
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_panel);
 
-    // 8. Panel Vertical Offset Submenu
+    // --- 9. Panel Vertical Offset Submenu ---
     GtkWidget *item_offset = gtk_menu_item_new_with_label("📐 Смещение вниз (Закругление дока)");
     GtkWidget *offset_menu = gtk_menu_new();
     gtk_menu_item_set_submenu(GTK_MENU_ITEM(item_offset), offset_menu);
@@ -324,7 +442,7 @@ void tray_init(void) {
     }
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_offset);
 
-    // 9. FPS / Performance Submenu
+    // --- 10. FPS Submenu ---
     GtkWidget *item_fps = gtk_menu_item_new_with_label("⚡ Частота кадров (FPS / Нагрузка)");
     GtkWidget *fps_menu = gtk_menu_new();
     gtk_menu_item_set_submenu(GTK_MENU_ITEM(item_fps), fps_menu);
@@ -333,8 +451,8 @@ void tray_init(void) {
     int fps_options[] = {30, 40, 60};
     const char *fps_labels[] = {
         "30 FPS (Эко-режим, минимум нагрузки)",
-        "40 FPS (Сбалансировано)",
-        "60 FPS (Высокая плавность)"
+        "40 FPS (Сбалансированный, плавно)",
+        "60 FPS (Максимальная плавность)"
     };
     for (int i = 0; i < 3; i++) {
         GtkWidget *radio = gtk_radio_menu_item_new_with_label(fps_group, fps_labels[i]);
@@ -347,53 +465,54 @@ void tray_init(void) {
     }
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_fps);
 
-    // 10. Fountain Height Submenu
-    GtkWidget *item_fountain = gtk_menu_item_new_with_label("⛲ Высота взмаха снега (фонтан)");
-    GtkWidget *fountain_menu = gtk_menu_new();
-    gtk_menu_item_set_submenu(GTK_MENU_ITEM(item_fountain), fountain_menu);
-
-    GSList *fountain_group = NULL;
-    int fountain_options[] = {1, 2, 3, 4, 0};
-    const char *fountain_labels[] = {
-        "1. Компактная (~150 px)",
-        "2. Умеренная (~260 px, По умолчанию)",
-        "3. Высокая (~420 px)",
-        "4. Максимальная (~600 px)",
-        "0. Отключить взмах"
-    };
-    for (int i = 0; i < 5; i++) {
-        GtkWidget *radio = gtk_radio_menu_item_new_with_label(fountain_group, fountain_labels[i]);
-        fountain_group = gtk_radio_menu_item_get_group(GTK_RADIO_MENU_ITEM(radio));
-        if (g_config.fountain_height == fountain_options[i]) {
-            gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(radio), TRUE);
-        }
-        g_signal_connect(radio, "toggled", G_CALLBACK(on_fountain_height_changed), GINT_TO_POINTER(fountain_options[i]));
-        gtk_menu_shell_append(GTK_MENU_SHELL(fountain_menu), radio);
-    }
-    gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_fountain);
-
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new());
 
-    // 8. Open Config
+    // --- 11. Config & Exit ---
     GtkWidget *item_cfg = gtk_menu_item_new_with_label("⚙️ Открыть конфиг (config.ini)");
     g_signal_connect(item_cfg, "activate", G_CALLBACK(on_open_config), NULL);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_cfg);
 
-    // 9. Exit
     GtkWidget *item_quit = gtk_menu_item_new_with_label("🚪 Выход");
     g_signal_connect(item_quit, "activate", G_CALLBACK(on_quit_app), NULL);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_quit);
 
     gtk_widget_show_all(menu);
+}
+
+void tray_init(void) {
+    AppIndicator *indicator = app_indicator_new(
+        "sswi",
+        "weather-snow",
+        APP_INDICATOR_CATEGORY_APPLICATION_STATUS
+    );
+    app_indicator_set_status(indicator, APP_INDICATOR_STATUS_ACTIVE);
+    app_indicator_set_title(indicator, "SSWI");
+    g_tray_mgr.indicator = indicator;
+
+    GtkWidget *menu = gtk_menu_new();
+    g_tray_mgr.menu = menu;
     app_indicator_set_menu(indicator, GTK_MENU(menu));
+
+    tray_rebuild_menu();
+
     SSWI_LOG("Tray initialized successfully");
 }
 
 void tray_update_ui(void) {
     if (g_tray_mgr.item_toggle_snow) {
-        g_signal_handlers_block_by_func(g_tray_mgr.item_toggle_snow, on_toggle_snow, NULL);
-        gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(g_tray_mgr.item_toggle_snow), g_config.enabled);
-        g_signal_handlers_unblock_by_func(g_tray_mgr.item_toggle_snow, on_toggle_snow, NULL);
+        g_signal_handlers_block_by_func(g_tray_mgr.item_toggle_snow, G_CALLBACK(on_toggle_active), NULL);
+        gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(g_tray_mgr.item_toggle_snow), g_layer_mgr.enabled);
+        g_signal_handlers_unblock_by_func(g_tray_mgr.item_toggle_snow, G_CALLBACK(on_toggle_active), NULL);
+    }
+    if (g_tray_mgr.item_accumulate_snow) {
+        g_signal_handlers_block_by_func(g_tray_mgr.item_accumulate_snow, G_CALLBACK(on_toggle_accumulation), NULL);
+        gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(g_tray_mgr.item_accumulate_snow), g_config.snow_accumulation);
+        g_signal_handlers_unblock_by_func(g_tray_mgr.item_accumulate_snow, G_CALLBACK(on_toggle_accumulation), NULL);
+    }
+    if (g_tray_mgr.item_auto_tractor) {
+        g_signal_handlers_block_by_func(g_tray_mgr.item_auto_tractor, G_CALLBACK(on_toggle_auto_tractor), NULL);
+        gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(g_tray_mgr.item_auto_tractor), g_config.auto_tractor);
+        g_signal_handlers_unblock_by_func(g_tray_mgr.item_auto_tractor, G_CALLBACK(on_toggle_auto_tractor), NULL);
     }
 }
 
@@ -402,4 +521,5 @@ void tray_destroy(void) {
         g_object_unref(g_tray_mgr.indicator);
         g_tray_mgr.indicator = NULL;
     }
+    SSWI_LOG("Tray destroyed");
 }
