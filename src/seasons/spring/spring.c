@@ -5,55 +5,68 @@
 
 static void init_petal(SpringPetal *p, int width, int height, bool random_y) {
     p->active = true;
-    p->x = sswi_randf(-40.0f, (float)width + 40.0f);
+    p->x = sswi_randf(-30.0f, (float)width + 30.0f);
     p->y = random_y ? sswi_randf(-20.0f, (float)height) : sswi_randf(-50.0f, -10.0f);
 
     float roll = sswi_randf(0.0f, 1.0f);
     if (roll < 0.35f) {
         p->layer = 0;
-        p->size = sswi_randf(3.5f, 5.5f);
-        p->base_speed = sswi_randf(1.0f, 1.8f);
-        p->alpha = sswi_randf(0.40f, 0.65f);
+        p->size = sswi_randf(5.5f, 7.5f);
+        p->base_speed = sswi_randf(1.1f, 1.9f);
+        p->alpha = sswi_randf(0.55f, 0.75f);
         p->sway_amp = sswi_randf(1.0f, 2.0f);
     } else if (roll < 0.80f) {
         p->layer = 1;
-        p->size = sswi_randf(6.0f, 9.0f);
-        p->base_speed = sswi_randf(1.6f, 2.8f);
-        p->alpha = sswi_randf(0.65f, 0.85f);
+        p->size = sswi_randf(8.0f, 11.5f);
+        p->base_speed = sswi_randf(1.8f, 2.8f);
+        p->alpha = sswi_randf(0.75f, 0.90f);
         p->sway_amp = sswi_randf(1.8f, 3.2f);
     } else {
         p->layer = 2;
-        p->size = sswi_randf(9.5f, 13.5f);
+        p->size = sswi_randf(12.0f, 16.0f);
         p->base_speed = sswi_randf(2.4f, 3.6f);
-        p->alpha = sswi_randf(0.85f, 0.98f);
+        p->alpha = sswi_randf(0.88f, 0.98f);
         p->sway_amp = sswi_randf(2.5f, 4.5f);
     }
 
     p->vx = sswi_randf(-0.5f, 0.5f);
     p->vy = p->base_speed;
     p->angle = sswi_randf(0.0f, 6.28f);
-    p->angular_vel = sswi_randf(-2.5f, 2.5f);
+    p->angular_vel = sswi_randf(-2.0f, 2.0f);
     p->sway_phase = sswi_randf(0.0f, 6.28f);
     p->sway_speed = sswi_randf(1.5f, 3.0f);
 
-    // Sakura pink / cherry blossom color variation
+    // Natural Japanese cherry blossom palette (delicate creamy pink to subtle blush rose)
     float color_roll = sswi_randf(0.0f, 1.0f);
     if (color_roll < 0.60f) {
-        // Delicate soft blossom pink
+        // Classic soft Yoshino cherry pink
         p->r = 1.0f;
         p->g = 0.72f + sswi_randf(0.0f, 0.08f);
-        p->b = 0.82f + sswi_randf(0.0f, 0.08f);
+        p->b = 0.82f + sswi_randf(0.0f, 0.06f);
     } else if (color_roll < 0.85f) {
-        // Rose tint
+        // Deeper Yaezakura rose blush
         p->r = 0.98f;
-        p->g = 0.55f + sswi_randf(0.0f, 0.08f);
-        p->b = 0.70f + sswi_randf(0.0f, 0.08f);
+        p->g = 0.58f + sswi_randf(0.0f, 0.08f);
+        p->b = 0.72f + sswi_randf(0.0f, 0.08f);
     } else {
-        // White-pink highlight
+        // Pure delicate pale blossom highlight
         p->r = 1.0f;
-        p->g = 0.88f;
-        p->b = 0.92f;
+        p->g = 0.85f;
+        p->b = 0.90f;
     }
+}
+
+// Authentic cherry blossom petal silhouette with iconic top notch and tapered base
+static void draw_sakura_petal_path(cairo_t *cr, float s) {
+    cairo_new_path(cr);
+    cairo_move_to(cr, 0, s * 0.65f);
+    cairo_curve_to(cr, -s * 0.38f, s * 0.42f, -s * 0.58f, -0.05f, -s * 0.50f, -s * 0.40f);
+    cairo_curve_to(cr, -s * 0.44f, -s * 0.72f, -s * 0.18f, -s * 0.82f, -s * 0.04f, -s * 0.60f);
+    cairo_line_to(cr, 0.0f, -s * 0.46f); // iconic V-notch dip
+    cairo_line_to(cr, s * 0.04f, -s * 0.60f);
+    cairo_curve_to(cr, s * 0.18f, -s * 0.82f, s * 0.44f, -s * 0.72f, s * 0.50f, -s * 0.40f);
+    cairo_curve_to(cr, s * 0.58f, -0.05f, s * 0.38f, s * 0.42f, 0, s * 0.65f);
+    cairo_close_path(cr);
 }
 
 static SeasonInstance* spring_create(int width, int height, float bar_y, int bar_h) {
@@ -70,7 +83,7 @@ static SeasonInstance* spring_create(int width, int height, float bar_y, int bar
     st->bar_len = width > 0 ? width : 1920;
     st->bar_petals = (float*)calloc(st->bar_len, sizeof(float));
 
-    int count = 120;
+    int count = 110;
     if (count > MAX_SPRING_PETALS) count = MAX_SPRING_PETALS;
     st->active_petals_count = count;
 
@@ -78,29 +91,29 @@ static SeasonInstance* spring_create(int width, int height, float bar_y, int bar
         init_petal(&st->petals[i], width, height, true);
     }
 
-    // Seed initial landed petals along the bar so the user sees them immediately!
+    // Seed realistic resting petals along the dock
     if (bar_y > 0 && bar_y < (float)height) {
-        int initial_landed = 35;
+        int initial_landed = 28;
         for (int i = 0; i < initial_landed; i++) {
             st->landed[i].active = true;
-            st->landed[i].x = sswi_randf(40.0f, (float)width - 40.0f);
-            st->landed[i].offset_y = sswi_randf(-2.0f, 4.0f);
-            st->landed[i].size = sswi_randf(6.0f, 11.0f);
-            st->landed[i].angle = sswi_randf(0.0f, 6.28f);
+            st->landed[i].x = sswi_randf(50.0f, (float)width - 50.0f);
+            st->landed[i].offset_y = sswi_randf(-1.5f, 3.5f);
+            st->landed[i].size = sswi_randf(8.5f, 13.0f);
+
+            // Lay flat on dock with gentle tilt
+            float base_ang = (rand() % 2 == 0) ? 0.0f : (float)M_PI;
+            st->landed[i].angle = base_ang + sswi_randf(-0.30f, 0.30f);
+            st->landed[i].flatness = sswi_randf(0.38f, 0.55f);
+
             st->landed[i].r = 1.0f;
-            st->landed[i].g = sswi_randf(0.65f, 0.80f);
-            st->landed[i].b = sswi_randf(0.78f, 0.90f);
-            st->landed[i].alpha = sswi_randf(0.80f, 0.95f);
+            st->landed[i].g = sswi_randf(0.68f, 0.78f);
+            st->landed[i].b = sswi_randf(0.78f, 0.88f);
+            st->landed[i].alpha = sswi_randf(0.82f, 0.95f);
             st->landed[i].max_life = sswi_randf(120.0f, 240.0f);
             st->landed[i].life = st->landed[i].max_life;
         }
         st->landed_count = initial_landed;
         st->landed_head = initial_landed;
-
-        // Seed some soft continuous carpet
-        for (int x = 0; x < st->bar_len; x++) {
-            st->bar_petals[x] = sswi_randf(1.0f, 3.5f);
-        }
     }
 
     return inst;
@@ -119,14 +132,14 @@ static void spring_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
     }
 
     int target_count = cfg->max_flakes / 2;
-    if (target_count < 25) target_count = 25;
+    if (target_count < 20) target_count = 20;
     if (target_count > MAX_SPRING_PETALS) target_count = MAX_SPRING_PETALS;
     st->active_petals_count = target_count;
 
     float wind_x = cfg->wind * 45.0f;
     float limit_y = inst->bar_y > 0 ? inst->bar_y : (float)inst->height;
 
-    // 1. Update falling petals
+    // 1. Update falling petals in air
     for (int i = 0; i < st->active_petals_count; i++) {
         SpringPetal *p = &st->petals[i];
         if (!p->active) continue;
@@ -138,7 +151,7 @@ static void spring_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
         p->x += (p->vx + wind_x + sway) * fdt;
         p->y += (p->vy * 35.0f) * fdt;
 
-        // Pointer scatter in air
+        // Pointer reaction in air
         if (st->pointer_down) {
             float dx = p->x - st->drag_cur_x;
             float dy = p->y - st->drag_cur_y;
@@ -148,44 +161,34 @@ static void spring_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
                 float force = (1.0f - dist / 140.0f) * 150.0f;
                 p->x += (dx / dist) * force * fdt;
                 p->y += (dy / dist) * force * fdt;
-                p->angle += 6.0f * fdt;
+                p->angle += 5.0f * fdt;
             }
         }
 
-        // Landing on the navigation bar
+        // Landing check on dock
         if (p->y >= limit_y) {
             if (cfg->snow_accumulation && limit_y < (float)inst->height - 5.0f) {
-                // Land as visible resting petal on the dock
+                // Land as a realistic, horizontally resting petal on the dock
                 int lidx = st->landed_head;
                 st->landed[lidx].active = true;
                 st->landed[lidx].x = p->x;
-                st->landed[lidx].offset_y = sswi_randf(-2.5f, 4.5f);
+                st->landed[lidx].offset_y = sswi_randf(-1.5f, 3.5f);
                 st->landed[lidx].size = p->size * 0.95f;
-                st->landed[lidx].angle = p->angle + sswi_randf(-0.4f, 0.4f);
+
+                // Rest flat horizontally with slight natural rotation
+                float base_ang = (rand() % 2 == 0) ? 0.0f : (float)M_PI;
+                st->landed[lidx].angle = base_ang + sswi_randf(-0.35f, 0.35f);
+                st->landed[lidx].flatness = sswi_randf(0.38f, 0.55f);
+
                 st->landed[lidx].r = p->r;
                 st->landed[lidx].g = p->g;
                 st->landed[lidx].b = p->b;
                 st->landed[lidx].alpha = p->alpha;
-                st->landed[lidx].max_life = sswi_randf(90.0f, 200.0f); // 1.5 - 3.5 minutes on the dock!
+                st->landed[lidx].max_life = sswi_randf(90.0f, 200.0f);
                 st->landed[lidx].life = st->landed[lidx].max_life;
 
                 st->landed_head = (st->landed_head + 1) % MAX_LANDED_PETALS;
                 if (st->landed_count < MAX_LANDED_PETALS) st->landed_count++;
-
-                // Deposit in continuous blossom bed
-                int bx = (int)p->x;
-                if (st->bar_petals && bx >= 0 && bx < st->bar_len) {
-                    int rad = 8;
-                    for (int dx = -rad; dx <= rad; dx++) {
-                        int cx = bx + dx;
-                        if (cx >= 0 && cx < st->bar_len) {
-                            float dist = (float)abs(dx) / (float)rad;
-                            float dep = (1.0f - dist * dist) * 0.9f;
-                            st->bar_petals[cx] += dep;
-                            if (st->bar_petals[cx] > 16.0f) st->bar_petals[cx] = 16.0f;
-                        }
-                    }
-                }
             }
             init_petal(p, inst->width, inst->height, false);
         } else if (p->x < -50.0f || p->x > inst->width + 50.0f || p->y > inst->height + 20.0f) {
@@ -193,7 +196,7 @@ static void spring_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
         }
     }
 
-    // 2. Update landed petals (ageing, wind drift, pointer kick)
+    // 2. Update landed petals (gradual fadeout, pointer push)
     for (int i = 0; i < MAX_LANDED_PETALS; i++) {
         if (!st->landed[i].active) continue;
 
@@ -204,10 +207,7 @@ static void spring_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
             continue;
         }
 
-        // Slight drift with wind
-        st->landed[i].x += wind_x * 0.05f * fdt;
-
-        // Pointer reaction on the dock (sweeping cursor flutters petals)
+        // Pointer shuffle on the dock
         if (st->pointer_down) {
             float py = inst->bar_y + st->landed[i].offset_y;
             float dx = st->landed[i].x - st->drag_cur_x;
@@ -215,41 +215,75 @@ static void spring_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
             float dist_sq = dx * dx + dy * dy;
             if (dist_sq < 10000.0f && dist_sq > 1.0f) { // 100px
                 float dist = sqrtf(dist_sq);
-                float force = (1.0f - dist / 100.0f) * 120.0f;
+                float force = (1.0f - dist / 100.0f) * 110.0f;
                 st->landed[i].x += (dx / dist) * force * fdt;
-                st->landed[i].angle += 3.0f * fdt;
-            }
-        }
-    }
-
-    // 3. Gentle natural decay of continuous petal bed
-    if (st->bar_petals) {
-        for (int i = 0; i < st->bar_len; i++) {
-            if (st->bar_petals[i] > 0.0f) {
-                st->bar_petals[i] -= 0.02f * fdt;
-                if (st->bar_petals[i] < 0.0f) st->bar_petals[i] = 0.0f;
+                st->landed[i].angle += 2.0f * fdt;
             }
         }
     }
 }
 
-static void render_petal(cairo_t *cr, float x, float y, float size, float angle, float r, float g, float b, float a) {
+// Render a petal tumbling gracefully through the air
+static void render_falling_petal(cairo_t *cr, float x, float y, float size, float angle, float sway_phase, float r, float g, float b, float a) {
     cairo_save(cr);
     cairo_translate(cr, x, y);
     cairo_rotate(cr, angle);
 
-    // Draw stylized cherry blossom petal
-    cairo_set_source_rgba(cr, r, g, b, a);
-    cairo_new_path(cr);
-    cairo_scale(cr, size, size * 0.65f);
-    cairo_arc(cr, 0, 0, 1.0, 0, 2 * M_PI);
-    cairo_fill(cr);
+    // 3D tumbling flutter effect: width oscillates as petal flips in air
+    float flip = cosf(sway_phase);
+    float x_scale = fabsf(flip);
+    if (x_scale < 0.18f) x_scale = 0.18f;
+    cairo_scale(cr, x_scale, 1.0f);
 
-    // Heart notch highlight on petal edge
-    cairo_set_source_rgba(cr, 1.0, 0.92, 0.96, a * 0.75f);
-    cairo_new_path(cr);
-    cairo_arc(cr, 0.35, 0, 0.45, 0, 2 * M_PI);
+    cairo_pattern_t *pat = cairo_pattern_create_linear(0, size * 0.65f, 0, -size * 0.75f);
+    cairo_pattern_add_color_stop_rgba(pat, 0.0, 1.0f, 0.94f, 0.97f, a * 0.90f);
+    cairo_pattern_add_color_stop_rgba(pat, 0.65, r, g, b, a);
+    cairo_pattern_add_color_stop_rgba(pat, 1.0, r * 0.95f, g * 0.85f, b * 0.90f, a * 0.92f);
+
+    cairo_set_source(cr, pat);
+    draw_sakura_petal_path(cr, size);
+    cairo_fill_preserve(cr);
+    cairo_pattern_destroy(pat);
+
+    // Subtle edge highlight
+    cairo_set_source_rgba(cr, 1.0f, 0.85f, 0.92f, a * 0.35f);
+    cairo_set_line_width(cr, 0.75f);
+    cairo_stroke(cr);
+
+    cairo_restore(cr);
+}
+
+// Render a petal lying flat on the dock in 2.5D perspective
+static void render_landed_petal(cairo_t *cr, float x, float y, float size, float angle, float flatness, float r, float g, float b, float a) {
+    cairo_save(cr);
+    cairo_translate(cr, x, y);
+
+    // 1. Soft delicate drop shadow under the resting petal
+    cairo_save(cr);
+    cairo_scale(cr, size * 0.85f, size * 0.28f);
+    cairo_set_source_rgba(cr, 0.0, 0.0, 0.0, 0.16f * a);
+    cairo_arc(cr, 0, 1.6f, 1.0, 0, 2 * M_PI);
     cairo_fill(cr);
+    cairo_restore(cr);
+
+    // 2. Rotate with gentle natural tilt and flatten for horizontal resting perspective
+    cairo_rotate(cr, angle);
+    cairo_scale(cr, 1.0f, flatness);
+
+    cairo_pattern_t *pat = cairo_pattern_create_linear(0, size * 0.65f, 0, -size * 0.75f);
+    cairo_pattern_add_color_stop_rgba(pat, 0.0, 1.0f, 0.94f, 0.97f, a * 0.92f);
+    cairo_pattern_add_color_stop_rgba(pat, 0.65, r, g, b, a);
+    cairo_pattern_add_color_stop_rgba(pat, 1.0, r * 0.95f, g * 0.85f, b * 0.90f, a * 0.95f);
+
+    cairo_set_source(cr, pat);
+    draw_sakura_petal_path(cr, size);
+    cairo_fill_preserve(cr);
+    cairo_pattern_destroy(pat);
+
+    // Delicate translucent border
+    cairo_set_source_rgba(cr, 1.0f, 0.80f, 0.88f, a * 0.30f);
+    cairo_set_line_width(cr, 0.75f);
+    cairo_stroke(cr);
 
     cairo_restore(cr);
 }
@@ -260,58 +294,7 @@ static void spring_render(SeasonInstance *inst, cairo_t *cr) {
 
     cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
 
-    // 1. Render continuous petal carpet & green sprouts along the bar
-    if (inst->bar_y > 0 && inst->bar_y < (float)inst->height - 2.0f && st->bar_petals) {
-        float by = inst->bar_y;
-
-        // Continuous soft pink glow bed
-        cairo_save(cr);
-        cairo_set_source_rgba(cr, 1.0, 0.76, 0.86, 0.55);
-        cairo_new_path(cr);
-        cairo_move_to(cr, 0, by + 4.0f);
-        for (int x = 0; x < st->bar_len; x += 4) {
-            float h = st->bar_petals[x];
-            cairo_line_to(cr, (float)x, by - h * 0.5f);
-        }
-        cairo_line_to(cr, (float)st->bar_len, by + 4.0f);
-        cairo_close_path(cr);
-        cairo_fill(cr);
-
-        // Cute green sprouts where petals accumulate
-        for (int x = 10; x < st->bar_len - 10; x += 24) {
-            float h = st->bar_petals[x];
-            if (h > 2.5f) {
-                float sx = (float)x;
-                float sy = by - h * 0.5f;
-
-                // Little stalk
-                cairo_set_source_rgba(cr, 0.35, 0.82, 0.30, 0.90);
-                cairo_set_line_width(cr, 1.8);
-                cairo_move_to(cr, sx, sy + 1.0f);
-                cairo_curve_to(cr, sx, sy - 5.0f, sx + 2.0f, sy - 8.0f, sx + 3.0f, sy - 10.0f);
-                cairo_stroke(cr);
-
-                // Leaf pair
-                cairo_set_source_rgba(cr, 0.45, 0.90, 0.35, 0.92);
-                cairo_arc(cr, sx + 5.0f, sy - 10.0f, 2.5, 0, 2 * M_PI);
-                cairo_arc(cr, sx + 1.0f, sy - 9.0f, 2.2, 0, 2 * M_PI);
-                cairo_fill(cr);
-
-                // Small tiny blossom flower
-                if (h > 6.0f) {
-                    cairo_set_source_rgba(cr, 1.0, 0.50, 0.75, 0.95);
-                    cairo_arc(cr, sx + 3.0f, sy - 12.0f, 2.5, 0, 2 * M_PI);
-                    cairo_fill(cr);
-                    cairo_set_source_rgba(cr, 1.0, 0.95, 0.30, 0.95);
-                    cairo_arc(cr, sx + 3.0f, sy - 12.0f, 1.0, 0, 2 * M_PI);
-                    cairo_fill(cr);
-                }
-            }
-        }
-        cairo_restore(cr);
-    }
-
-    // 2. Render all landed petals resting on the dock
+    // 1. Render all landed petals resting cleanly and naturally on the dock
     if (inst->bar_y > 0 && inst->bar_y < (float)inst->height) {
         for (int i = 0; i < MAX_LANDED_PETALS; i++) {
             if (!st->landed[i].active) continue;
@@ -321,16 +304,17 @@ static void spring_render(SeasonInstance *inst, cairo_t *cr) {
                 alpha *= (st->landed[i].life / 8.0f);
             }
             float py = inst->bar_y + st->landed[i].offset_y;
-            render_petal(cr, st->landed[i].x, py, st->landed[i].size,
-                         st->landed[i].angle, st->landed[i].r, st->landed[i].g, st->landed[i].b, alpha);
+            render_landed_petal(cr, st->landed[i].x, py, st->landed[i].size,
+                                st->landed[i].angle, st->landed[i].flatness,
+                                st->landed[i].r, st->landed[i].g, st->landed[i].b, alpha);
         }
     }
 
-    // 3. Render falling sakura petals
+    // 2. Render falling sakura petals with 3D fluttering
     for (int i = 0; i < st->active_petals_count; i++) {
         SpringPetal *p = &st->petals[i];
         if (!p->active) continue;
-        render_petal(cr, p->x, p->y, p->size, p->angle, p->r, p->g, p->b, p->alpha);
+        render_falling_petal(cr, p->x, p->y, p->size, p->angle, p->sway_phase, p->r, p->g, p->b, p->alpha);
     }
 }
 
@@ -369,17 +353,29 @@ static void spring_action(SeasonInstance *inst, const char *action) {
         st->landed_count = 0;
         st->landed_head = 0;
     } else if (strcmp(action, "BREEZE") == 0 || strcmp(action, "breeze") == 0) {
-        // Launch a huge gust of petals
         for (int i = 0; i < st->active_petals_count; i++) {
             st->petals[i].vx += sswi_randf(40.0f, 90.0f);
             st->petals[i].angular_vel += sswi_randf(4.0f, 8.0f);
         }
     } else if (strcmp(action, "BLOOM") == 0 || strcmp(action, "bloom") == 0) {
-        if (st->bar_petals) {
-            for (int x = 0; x < st->bar_len; x++) {
-                st->bar_petals[x] += sswi_randf(4.0f, 8.0f);
-                if (st->bar_petals[x] > 16.0f) st->bar_petals[x] = 16.0f;
-            }
+        // Spawn a burst of fresh petals onto the dock
+        for (int i = 0; i < 20; i++) {
+            int lidx = st->landed_head;
+            st->landed[lidx].active = true;
+            st->landed[lidx].x = sswi_randf(60.0f, (float)inst->width - 60.0f);
+            st->landed[lidx].offset_y = sswi_randf(-1.5f, 3.5f);
+            st->landed[lidx].size = sswi_randf(9.0f, 13.5f);
+            float base_ang = (rand() % 2 == 0) ? 0.0f : (float)M_PI;
+            st->landed[lidx].angle = base_ang + sswi_randf(-0.35f, 0.35f);
+            st->landed[lidx].flatness = sswi_randf(0.38f, 0.55f);
+            st->landed[lidx].r = 1.0f;
+            st->landed[lidx].g = sswi_randf(0.68f, 0.78f);
+            st->landed[lidx].b = sswi_randf(0.80f, 0.88f);
+            st->landed[lidx].alpha = 0.95f;
+            st->landed[lidx].max_life = sswi_randf(100.0f, 200.0f);
+            st->landed[lidx].life = st->landed[lidx].max_life;
+            st->landed_head = (st->landed_head + 1) % MAX_LANDED_PETALS;
+            if (st->landed_count < MAX_LANDED_PETALS) st->landed_count++;
         }
     }
 }
