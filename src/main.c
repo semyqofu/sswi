@@ -15,6 +15,7 @@ static void print_usage(const char *prog) {
     printf("  -q, --quit           Stop the running SSWI daemon\n");
     printf("  -s, --status         Print current status of the running daemon\n\n");
     printf("Interactive Actions (Winter):\n");
+    printf("  --season <name>      Switch active season (winter, spring, summer, autumn)\n");
     printf("  -t, --tractor        🚜 Call snowplow tractor to shovel and scatter snow\n");
     printf("  --snowman            ⛄ Spawn a cute snowman on the navigation bar\n");
     printf("  --toggle             ❄️ Toggle snowfall on/off\n");
@@ -177,6 +178,17 @@ int main(int argc, char **argv) {
         if (strcmp(arg, "--wind") == 0 && argc > 2) {
             char cmd[64];
             snprintf(cmd, sizeof(cmd), "WIND:%s", argv[2]);
+            if (ipc_send_command(cmd, resp, sizeof(resp))) {
+                printf("%s", resp);
+                return 0;
+            } else {
+                fprintf(stderr, "Error: SSWI daemon is not running.\n");
+                return 1;
+            }
+        }
+        if (strcmp(arg, "--season") == 0 && argc > 2) {
+            char cmd[64];
+            snprintf(cmd, sizeof(cmd), "SEASON:%s", argv[2]);
             if (ipc_send_command(cmd, resp, sizeof(resp))) {
                 printf("%s", resp);
                 return 0;

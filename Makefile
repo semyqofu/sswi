@@ -13,7 +13,10 @@ SRCS = src/main.c \
        src/tray.c \
        src/season.c \
        src/utils.c \
-       src/seasons/winter.c
+       src/seasons/winter/winter.c \
+       src/seasons/spring/spring.c \
+       src/seasons/summer/summer.c \
+       src/seasons/autumn/autumn.c
 
 OBJS = $(SRCS:.c=.o)
 TARGET = sswi

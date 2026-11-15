@@ -32,6 +32,9 @@ struct SeasonOps {
 
 // Available seasons
 extern const SeasonOps g_winter_ops;
+extern const SeasonOps g_spring_ops;
+extern const SeasonOps g_summer_ops;
+extern const SeasonOps g_autumn_ops;
 
 const SeasonOps* season_get_ops(const char *name);
 

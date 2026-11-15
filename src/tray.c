@@ -65,6 +65,15 @@ static void on_fps_changed(GtkRadioMenuItem *item, gpointer user_data) {
     SSWI_LOG("Target FPS set to: %d", fps_val);
 }
 
+static void on_season_changed(GtkRadioMenuItem *item, gpointer user_data) {
+    if (!gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(item))) return;
+    const char *season_name = (const char*)user_data;
+    if (strcmp(g_config.season, season_name) != 0) {
+        layer_manager_set_season(season_name);
+        SSWI_LOG("Season changed from tray to: %s", season_name);
+    }
+}
+
 static void on_fountain_height_changed(GtkRadioMenuItem *item, gpointer user_data) {
     if (!gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(item))) return;
     int h = GPOINTER_TO_INT(user_data);
@@ -163,6 +172,32 @@ void tray_init(void) {
     GtkWidget *item_clear = gtk_menu_item_new_with_label("🧹 Счистить снег и снеговиков");
     g_signal_connect(item_clear, "activate", G_CALLBACK(on_clear_snow), NULL);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_clear);
+
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new());
+
+    // Season Submenu
+    GtkWidget *item_season = gtk_menu_item_new_with_label("🌍 Сезон (Время года)");
+    GtkWidget *season_menu = gtk_menu_new();
+    gtk_menu_item_set_submenu(GTK_MENU_ITEM(item_season), season_menu);
+
+    GSList *season_group = NULL;
+    const char *season_keys[] = {"winter", "spring", "summer", "autumn"};
+    const char *season_labels[] = {
+        "❄️ Зима (Снегопад, сугробы, трактор)",
+        "🌸 Весна (Сакура, лепестки, ростки)",
+        "☀️ Лето (Светлячки, пушинки, солнце)",
+        "🍂 Осень (Листопад, осенний ветер)"
+    };
+    for (int i = 0; i < 4; i++) {
+        GtkWidget *radio = gtk_radio_menu_item_new_with_label(season_group, season_labels[i]);
+        season_group = gtk_radio_menu_item_get_group(GTK_RADIO_MENU_ITEM(radio));
+        if (strcmp(g_config.season, season_keys[i]) == 0) {
+            gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(radio), TRUE);
+        }
+        g_signal_connect(radio, "toggled", G_CALLBACK(on_season_changed), (gpointer)season_keys[i]);
+        gtk_menu_shell_append(GTK_MENU_SHELL(season_menu), radio);
+    }
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_season);
 
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new());
 

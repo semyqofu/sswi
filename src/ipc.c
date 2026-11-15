@@ -97,6 +97,16 @@ static void handle_client_command(int client_fd, const char *cmd) {
         g_config.fountain_height = fh;
         config_save(&g_config);
         g_snprintf(response, sizeof(response), "OK: Fountain flight height set to level %d\n", fh);
+    } else if (strncmp(cmd, "SEASON:", 7) == 0) {
+        char season_name[32] = {0};
+        int slen = 0;
+        const char *src = cmd + 7;
+        while (*src && *src != '\r' && *src != '\n' && *src != ' ' && slen < (int)sizeof(season_name) - 1) {
+            season_name[slen++] = *src++;
+        }
+        season_name[slen] = '\0';
+        layer_manager_set_season(season_name);
+        g_snprintf(response, sizeof(response), "OK: Season switched to '%s'\n", g_config.season);
     } else if (strncmp(cmd, "FPS:", 4) == 0) {
         int f = atoi(cmd + 4);
         if (f < 15) f = 15;

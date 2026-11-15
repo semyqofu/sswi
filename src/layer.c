@@ -398,6 +398,33 @@ void layer_manager_trigger_action(const char *action) {
     }
 }
 
+void layer_manager_set_season(const char *name) {
+    if (!name || strlen(name) == 0) return;
+    strncpy(g_config.season, name, sizeof(g_config.season) - 1);
+    g_config.season[sizeof(g_config.season) - 1] = '\0';
+    config_save(&g_config);
+
+    const SeasonOps *ops = season_get_ops(name);
+    for (GList *l = g_layer_mgr.windows; l != NULL; l = l->next) {
+        LayerWindow *lwin = (LayerWindow*)l->data;
+        if (!lwin) continue;
+        if (lwin->season_inst) {
+            lwin->season_inst->ops->destroy(lwin->season_inst);
+            lwin->season_inst = NULL;
+        }
+        int w = lwin->width;
+        int h = lwin->height;
+        int bar_h = g_config.panel_height;
+        float target_y = lwin->is_fullscreen ? (float)h : (float)(h - bar_h + g_config.panel_offset_y);
+        lwin->season_inst = ops->create(w, h, target_y, bar_h);
+        lwin->season_inst->target_bar_y = target_y;
+        lwin->season_inst->is_fullscreen = lwin->is_fullscreen;
+        layer_window_update_input_region(lwin);
+        gtk_widget_queue_draw(lwin->darea);
+    }
+    SSWI_LOG("Switched season to '%s'", name);
+}
+
 void layer_manager_destroy(void) {
     if (s_fs_timer_id) {
         g_source_remove(s_fs_timer_id);

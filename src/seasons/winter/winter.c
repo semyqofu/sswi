@@ -1,4 +1,4 @@
-#include "seasons/winter.h"
+#include "seasons/winter/winter.h"
 
 static void init_snowflake(Snowflake *f, int width, int height, bool random_y) {
     f->active = true;
