@@ -29,6 +29,7 @@ static void print_usage(const char *prog) {
     printf("  --fps <N>            Set target FPS (0: Monitor Native / VSync, 30, 40, 60)\n");
     printf("  --fountain <0-4>     Set snow flick fountain height (0:Off, 1:Low, 2:Med, 3:High, 4:Max)\n");
     printf("  --wind <0-3>         Set wind force (0:Calm, 1:Breeze, 2:Fresh, 3:Storm)\n");
+    printf("  --speed <float>      Set fall speed factor (0.4:Zen, 0.7:Slow, 1.0:Normal, 1.4:Fast, 2.0:Storm)\n");
     printf("  -h, --help           Show this help message\n");
     printf("  -v, --version        Show version information\n\n");
     printf("Examples for Hyprland keybinds (~/.config/hypr/hyprland.conf):\n");
@@ -201,6 +202,17 @@ int main(int argc, char **argv) {
         if (strcmp(arg, "--fps") == 0 && argc > 2) {
             char cmd[64];
             snprintf(cmd, sizeof(cmd), "FPS:%s", argv[2]);
+            if (ipc_send_command(cmd, resp, sizeof(resp))) {
+                printf("%s", resp);
+                return 0;
+            } else {
+                fprintf(stderr, "Error: SSWI daemon is not running.\n");
+                return 1;
+            }
+        }
+        if (strcmp(arg, "--speed") == 0 && argc > 2) {
+            char cmd[64];
+            snprintf(cmd, sizeof(cmd), "SPEED:%s", argv[2]);
             if (ipc_send_command(cmd, resp, sizeof(resp))) {
                 printf("%s", resp);
                 return 0;

@@ -174,21 +174,23 @@ static void winter_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
     int height = inst->height;
 
     // 1. Update Snowflakes
+    float speed = cfg->speed_factor > 0.1f ? cfg->speed_factor : 1.0f;
     for (int i = 0; i < max_active; i++) {
         Snowflake *f = &st->flakes[i];
-        f->sway_phase += f->sway_speed * (float)dt;
+        f->sway_phase += f->sway_speed * (0.4f + 0.6f * speed) * (float)dt;
 
         float wind_push = cfg->wind * 45.0f;
         float sway = sinf(f->sway_phase) * f->sway_amp * 20.0f;
         f->x += (wind_push + sway) * (float)dt;
-        f->y += f->vy * cfg->speed_factor * 60.0f * (float)dt;
+        f->y += f->vy * speed * 60.0f * (float)dt;
 
         // Check landing on bar snow
         int ix = (int)f->x;
         if (cfg->snow_accumulation && ix >= 0 && ix < width) {
             float mound_h = st->bar_snow[ix];
             float hit_y = (float)bar_y - mound_h;
-            if (f->y >= hit_y && f->y <= hit_y + 14.0f) {
+            float check_range = 14.0f + 10.0f * speed;
+            if (f->y >= hit_y && f->y <= hit_y + check_range) {
                 // Deposit snow in a smooth Gaussian/cosine footprint
                 float deposit = f->radius * 1.5f;
                 int footprint = 14;

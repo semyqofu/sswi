@@ -244,16 +244,17 @@ static void autumn_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
     float limit_y = inst->bar_y > 0 ? inst->bar_y : (float)inst->height;
 
     // 1. Update falling leaves
+    float speed = cfg->speed_factor > 0.1f ? cfg->speed_factor : 1.0f;
     for (int i = 0; i < st->active_leaves_count; i++) {
         AutumnLeaf *l = &st->leaves[i];
         if (!l->active) continue;
 
-        l->sway_phase += l->sway_speed * fdt;
-        l->angle += l->angular_vel * fdt;
+        l->sway_phase += l->sway_speed * (0.4f + 0.6f * speed) * fdt;
+        l->angle += l->angular_vel * (0.4f + 0.6f * speed) * fdt;
 
         float sway = sinf(l->sway_phase) * l->sway_amp * 22.0f;
         l->x += (l->vx + wind_x + sway) * fdt;
-        l->y += (l->vy * 32.0f) * fdt;
+        l->y += (l->vy * 32.0f * speed) * fdt;
 
         // Pointer scatter
         if (st->pointer_down) {

@@ -70,6 +70,17 @@ static void on_wind_changed(GtkRadioMenuItem *item, gpointer user_data) {
     }
 }
 
+static void on_speed_changed(GtkRadioMenuItem *item, gpointer user_data) {
+    if (!gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(item))) return;
+    int speed_idx = GPOINTER_TO_INT(user_data);
+    float speed_vals[] = {0.4f, 0.7f, 1.0f, 1.4f, 2.0f};
+    if (speed_idx >= 0 && speed_idx < 5) {
+        g_config.speed_factor = speed_vals[speed_idx];
+        config_save(&g_config);
+        SSWI_LOG("Speed factor changed to: %.2fx", g_config.speed_factor);
+    }
+}
+
 static void on_toggle_accumulation(GtkCheckMenuItem *item, gpointer user_data) {
     g_config.snow_accumulation = gtk_check_menu_item_get_active(item);
     config_save(&g_config);
@@ -389,6 +400,42 @@ void tray_rebuild_menu(void) {
         gtk_menu_shell_append(GTK_MENU_SHELL(wind_menu), radio);
     }
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_wind);
+
+    // --- 7.5. Falling Speed Submenu ---
+    const char *speed_title = (strcmp(g_config.season, "winter") == 0) ?
+        "⏱️ Скорость снегопада" : "⏱️ Скорость падения частиц";
+    GtkWidget *item_speed = gtk_menu_item_new_with_label(speed_title);
+    GtkWidget *speed_menu = gtk_menu_new();
+    gtk_menu_item_set_submenu(GTK_MENU_ITEM(item_speed), speed_menu);
+
+    GSList *speed_group = NULL;
+    float speed_options[] = {0.4f, 0.7f, 1.0f, 1.4f, 2.0f};
+    const char *speed_labels[] = {
+        "0.4x (Очень медленно, невесомый вальс)",
+        "0.7x (Медленно, спокойный снегопад)",
+        "1.0x (Стандартная скорость)",
+        "1.4x (Быстро, бодрый снегопад)",
+        "2.0x (Шторм / Метель)"
+    };
+    int current_speed_idx = 2; // default 1.0x
+    float min_speed_diff = 999.0f;
+    for (int i = 0; i < 5; i++) {
+        float diff = fabsf(g_config.speed_factor - speed_options[i]);
+        if (diff < min_speed_diff) {
+            min_speed_diff = diff;
+            current_speed_idx = i;
+        }
+    }
+    for (int i = 0; i < 5; i++) {
+        GtkWidget *radio = gtk_radio_menu_item_new_with_label(speed_group, speed_labels[i]);
+        speed_group = gtk_radio_menu_item_get_group(GTK_RADIO_MENU_ITEM(radio));
+        if (i == current_speed_idx) {
+            gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(radio), TRUE);
+        }
+        g_signal_connect(radio, "toggled", G_CALLBACK(on_speed_changed), GINT_TO_POINTER(i));
+        gtk_menu_shell_append(GTK_MENU_SHELL(speed_menu), radio);
+    }
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_speed);
 
     // --- 8. Panel Height Submenu ---
     GtkWidget *item_panel = gtk_menu_item_new_with_label("📏 Высота панели");

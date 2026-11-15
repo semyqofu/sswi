@@ -100,9 +100,10 @@ static void summer_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
             if (p->y > inst->height) p->y = 100.0f;
         } else {
             // Dandelion seed falling with gentle drift
+            float speed = cfg->speed_factor > 0.1f ? cfg->speed_factor : 1.0f;
             float sway = sinf(p->pulse_phase) * 15.0f;
             p->x += (wind_x + sway) * fdt;
-            p->y += (p->vy * 25.0f) * fdt;
+            p->y += (p->vy * 25.0f * speed) * fdt;
 
             if (p->y > inst->height + 20.0f || p->x < -30.0f || p->x > inst->width + 30.0f) {
                 init_summer_particle(p, inst->width, inst->height, false);

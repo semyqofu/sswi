@@ -21,6 +21,15 @@ static const char* get_socket_path(void) {
     return s_socket_path;
 }
 
+static float parse_float_safe(const char *str) {
+    char buf[64];
+    g_strlcpy(buf, str, sizeof(buf));
+    for (int i = 0; buf[i]; i++) {
+        if (buf[i] == ',') buf[i] = '.';
+    }
+    return (float)g_ascii_strtod(buf, NULL);
+}
+
 static void handle_client_command(int client_fd, const char *cmd) {
     char response[256] = "OK\n";
     if (strncmp(cmd, "TRACTOR", 7) == 0) {
@@ -73,7 +82,7 @@ static void handle_client_command(int client_fd, const char *cmd) {
         config_save(&g_config);
         g_snprintf(response, sizeof(response), "OK: Snowflakes set to %d flakes\n", g_config.max_flakes);
     } else if (strncmp(cmd, "OFFSET:", 7) == 0) {
-        float off = (float)atof(cmd + 7);
+        float off = parse_float_safe(cmd + 7);
         g_config.panel_offset_y = off;
         config_save(&g_config);
         for (GList *l = g_layer_mgr.windows; l != NULL; l = l->next) {
@@ -85,10 +94,18 @@ static void handle_client_command(int client_fd, const char *cmd) {
         }
         g_snprintf(response, sizeof(response), "OK: Panel offset set to +%.1f px\n", off);
     } else if (strncmp(cmd, "WIND:", 5) == 0) {
-        float w = (float)atof(cmd + 5);
+        float w = parse_float_safe(cmd + 5);
         g_config.wind = w;
         config_save(&g_config);
         g_snprintf(response, sizeof(response), "OK: Wind set to %.2f\n", w);
+    } else if (strncmp(cmd, "SPEED:", 6) == 0) {
+        float spd = parse_float_safe(cmd + 6);
+        if (spd < 0.2f) spd = 0.2f;
+        if (spd > 4.0f) spd = 4.0f;
+        g_config.speed_factor = spd;
+        config_save(&g_config);
+        tray_rebuild_menu();
+        g_snprintf(response, sizeof(response), "OK: Snow fall speed set to %.2fx\n", spd);
     } else if (strncmp(cmd, "FOUNTAIN:", 9) == 0) {
         int fh = atoi(cmd + 9);
         if (fh < 0) fh = 0;

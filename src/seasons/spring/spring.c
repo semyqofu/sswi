@@ -140,16 +140,17 @@ static void spring_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
     float limit_y = inst->bar_y > 0 ? inst->bar_y : (float)inst->height;
 
     // 1. Update falling petals in air
+    float speed = cfg->speed_factor > 0.1f ? cfg->speed_factor : 1.0f;
     for (int i = 0; i < st->active_petals_count; i++) {
         SpringPetal *p = &st->petals[i];
         if (!p->active) continue;
 
-        p->sway_phase += p->sway_speed * fdt;
-        p->angle += p->angular_vel * fdt;
+        p->sway_phase += p->sway_speed * (0.4f + 0.6f * speed) * fdt;
+        p->angle += p->angular_vel * (0.4f + 0.6f * speed) * fdt;
 
         float sway = sinf(p->sway_phase) * p->sway_amp * 20.0f;
         p->x += (p->vx + wind_x + sway) * fdt;
-        p->y += (p->vy * 35.0f) * fdt;
+        p->y += (p->vy * 35.0f * speed) * fdt;
 
         // Pointer reaction in air
         if (st->pointer_down) {
