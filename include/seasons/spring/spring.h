@@ -26,10 +26,24 @@ typedef struct {
 
 typedef struct {
     float x;
-    float offset_y;     // Jitter relative to bar_y (-2.0f to +3.0f px)
+    float offset_y;     // Jitter relative to bar_y (-1.0f to +3.0f px)
+    float current_y;    // Dynamic Y position during landing settle
     float size;
-    float angle;        // Horizontal resting angle
-    float flatness;     // Perspective compression (0.35f to 0.58f)
+    float angle;        // Current rotation angle
+    float angular_vel;  // Decelerating angular velocity during settle
+    float scale_x;      // Current 3D roll/flip width scale
+    float scale_y;      // Current height scale
+    float start_x;
+    float coast_vx;
+    float start_y;
+    float target_y;
+    float start_angle;
+    float start_scale_x;
+    float target_scale_x;
+    float start_scale_y;
+    float target_scale_y;
+    float settle_time;  // Remaining settle duration in seconds
+    float settle_duration; // Total settle duration (~0.45s)
     float r, g, b;
     float alpha;
     float life;

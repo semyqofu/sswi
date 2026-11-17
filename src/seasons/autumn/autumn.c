@@ -191,13 +191,21 @@ static SeasonInstance* autumn_create(int width, int height, float bar_y, int bar
         for (int i = 0; i < initial_landed; i++) {
             st->landed[i].active = true;
             st->landed[i].x = sswi_randf(50.0f, (float)width - 50.0f);
-            st->landed[i].offset_y = sswi_randf(-1.5f, 3.5f);
+            st->landed[i].offset_y = sswi_randf(-1.0f, 3.5f);
+            st->landed[i].current_y = bar_y + st->landed[i].offset_y;
             st->landed[i].size = sswi_randf(12.0f, 18.0f);
 
-            // Lay flat on dock with gentle tilt
-            float base_ang = (rand() % 2 == 0) ? 0.0f : (float)M_PI;
-            st->landed[i].angle = base_ang + sswi_randf(-0.30f, 0.30f);
-            st->landed[i].flatness = sswi_randf(0.38f, 0.55f);
+            // Natural varied resting orientation with gentle organic 3D curve
+            st->landed[i].angle = sswi_randf(0.0f, 6.28f);
+            st->landed[i].angular_vel = 0.0f;
+            st->landed[i].scale_x = sswi_randf(0.86f, 0.98f);
+            st->landed[i].scale_y = sswi_randf(0.85f, 0.96f);
+            st->landed[i].start_scale_x = st->landed[i].scale_x;
+            st->landed[i].start_scale_y = st->landed[i].scale_y;
+            st->landed[i].target_scale_x = st->landed[i].scale_x;
+            st->landed[i].target_scale_y = st->landed[i].scale_y;
+            st->landed[i].settle_time = 0.0f;
+            st->landed[i].settle_duration = 0.0f;
 
             float s_roll = sswi_randf(0.0f, 1.0f);
             st->landed[i].shape_type = (s_roll < 0.65f) ? 0 : ((s_roll < 0.85f) ? 1 : 2);
@@ -273,25 +281,51 @@ static void autumn_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
         // Landing check on dock
         if (l->y >= limit_y) {
             if (cfg->snow_accumulation && limit_y < (float)inst->height - 5.0f) {
-                // Land as visible resting leaf on dock
+                // Land smoothly with physical continuity into resting pose
                 int lidx = st->landed_head;
-                st->landed[lidx].active = true;
-                st->landed[lidx].x = l->x;
-                st->landed[lidx].offset_y = sswi_randf(-1.5f, 3.5f);
-                st->landed[lidx].size = l->size * 0.95f;
+                LandedLeaf *ll = &st->landed[lidx];
+                ll->active = true;
+                ll->offset_y = sswi_randf(-1.0f, 3.5f);
+                ll->start_x = l->x;
+                ll->x = l->x;
+                ll->coast_vx = (l->vx + wind_x * 0.35f) * 0.5f;
 
-                // Lay flat horizontally with slight natural tilt
-                float base_ang = (rand() % 2 == 0) ? 0.0f : (float)M_PI;
-                st->landed[lidx].angle = base_ang + sswi_randf(-0.35f, 0.35f);
-                st->landed[lidx].flatness = sswi_randf(0.38f, 0.55f);
+                ll->start_y = l->y;
+                ll->target_y = inst->bar_y + ll->offset_y;
+                ll->current_y = l->y;
+                ll->size = l->size * 0.96f;
 
-                st->landed[lidx].shape_type = l->shape_type;
-                st->landed[lidx].r = l->r;
-                st->landed[lidx].g = l->g;
-                st->landed[lidx].b = l->b;
-                st->landed[lidx].alpha = l->alpha;
-                st->landed[lidx].max_life = sswi_randf(90.0f, 210.0f);
-                st->landed[lidx].life = st->landed[lidx].max_life;
+                // Inherit exact flight rotation and angular momentum
+                ll->start_angle = l->angle;
+                ll->angle = l->angle;
+                ll->angular_vel = l->angular_vel * 0.6f;
+
+                // Inherit current 3D flip width scale
+                float cur_flip = cosf(l->sway_phase);
+                float cur_scale_x = cur_flip;
+                if (fabsf(cur_scale_x) < 0.22f) {
+                    cur_scale_x = copysignf(0.22f, cur_flip);
+                }
+                ll->start_scale_x = cur_scale_x;
+                ll->scale_x = cur_scale_x;
+
+                // Target resting 3D proportions
+                float rest_dir = (cur_flip < 0.0f) ? -1.0f : 1.0f;
+                ll->target_scale_x = rest_dir * sswi_randf(0.88f, 0.98f);
+                ll->start_scale_y = 1.0f;
+                ll->target_scale_y = sswi_randf(0.86f, 0.96f);
+                ll->scale_y = 1.0f;
+
+                ll->settle_duration = 0.45f;
+                ll->settle_time = ll->settle_duration;
+
+                ll->shape_type = l->shape_type;
+                ll->r = l->r;
+                ll->g = l->g;
+                ll->b = l->b;
+                ll->alpha = l->alpha;
+                ll->max_life = sswi_randf(90.0f, 210.0f);
+                ll->life = ll->max_life;
 
                 st->landed_head = (st->landed_head + 1) % MAX_LANDED_LEAVES;
                 if (st->landed_count < MAX_LANDED_LEAVES) st->landed_count++;
@@ -302,28 +336,49 @@ static void autumn_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
         }
     }
 
-    // 2. Update landed leaves (fadeout, pointer push)
+    // 2. Update landed leaves (settle animation, fadeout, pointer push)
     for (int i = 0; i < MAX_LANDED_LEAVES; i++) {
-        if (!st->landed[i].active) continue;
+        LandedLeaf *ll = &st->landed[i];
+        if (!ll->active) continue;
 
-        st->landed[i].life -= fdt;
-        if (st->landed[i].life <= 0.0f) {
-            st->landed[i].active = false;
+        ll->life -= fdt;
+        if (ll->life <= 0.0f) {
+            ll->active = false;
             if (st->landed_count > 0) st->landed_count--;
             continue;
         }
 
+        if (ll->settle_time > 0.0f) {
+            ll->settle_time -= fdt;
+            if (ll->settle_time < 0.0f) ll->settle_time = 0.0f;
+            float t = 1.0f - (ll->settle_time / ll->settle_duration);
+            float ease = 1.0f - (1.0f - t) * (1.0f - t);
+
+            ll->target_y = inst->bar_y + ll->offset_y;
+            ll->current_y = ll->start_y + (ll->target_y - ll->start_y) * ease;
+            ll->x += ll->coast_vx * (1.0f - ease) * fdt;
+
+            ll->angle += ll->angular_vel * (1.0f - ease) * fdt;
+
+            ll->scale_x = ll->start_scale_x + (ll->target_scale_x - ll->start_scale_x) * ease;
+            ll->scale_y = ll->start_scale_y + (ll->target_scale_y - ll->start_scale_y) * ease;
+        } else {
+            ll->current_y = inst->bar_y + ll->offset_y;
+            ll->scale_x = ll->target_scale_x;
+            ll->scale_y = ll->target_scale_y;
+        }
+
         // Pointer shuffle on the dock
         if (st->pointer_down) {
-            float py = inst->bar_y + st->landed[i].offset_y;
-            float dx = st->landed[i].x - st->drag_cur_x;
+            float py = ll->current_y;
+            float dx = ll->x - st->drag_cur_x;
             float dy = py - st->drag_cur_y;
             float dist_sq = dx * dx + dy * dy;
             if (dist_sq < 10000.0f && dist_sq > 1.0f) {
                 float dist = sqrtf(dist_sq);
                 float force = (1.0f - dist / 100.0f) * 120.0f;
-                st->landed[i].x += (dx / dist) * force * fdt;
-                st->landed[i].angle += 2.5f * fdt;
+                ll->x += (dx / dist) * force * fdt;
+                ll->angle += 2.5f * fdt;
             }
         }
     }
@@ -336,8 +391,8 @@ static void render_falling_leaf(cairo_t *cr, float x, float y, float s, float an
 
     // 3D tumbling flutter effect
     float flip = cosf(sway_phase);
-    float x_scale = fabsf(flip);
-    if (x_scale < 0.20f) x_scale = 0.20f;
+    float x_scale = flip;
+    if (fabsf(x_scale) < 0.20f) x_scale = copysignf(0.20f, flip);
     cairo_scale(cr, x_scale, 1.0f);
 
     cairo_pattern_t *pat = cairo_pattern_create_linear(0, s * 0.40f, 0, -s * 0.90f);
@@ -362,18 +417,35 @@ static void render_falling_leaf(cairo_t *cr, float x, float y, float s, float an
     cairo_restore(cr);
 }
 
-static void render_landed_leaf(cairo_t *cr, float x, float y, float s, float angle, float flatness, int shape_type, float r, float g, float b, float a) {
+static void render_landed_leaf(cairo_t *cr, float x, float y, float s, float angle, float scale_x, float scale_y, float shadow_opacity, int shape_type, float r, float g, float b, float a) {
+    // 1. Soft contact shadow on the dock beneath the leaf
+    if (shadow_opacity > 0.01f) {
+        cairo_save(cr);
+        cairo_translate(cr, x, y + s * 0.15f);
+        cairo_rotate(cr, angle);
+        cairo_scale(cr, fabsf(scale_x) * 1.04f, scale_y * 0.52f);
+        cairo_set_source_rgba(cr, 0.0f, 0.0f, 0.0f, a * shadow_opacity);
+        if (shape_type == 0) {
+            draw_maple_leaf_path(cr, s * 0.95f);
+        } else if (shape_type == 1) {
+            draw_oak_leaf_path(cr, s * 0.95f);
+        } else {
+            draw_birch_leaf_path(cr, s * 0.95f);
+        }
+        cairo_fill(cr);
+        cairo_restore(cr);
+    }
+
+    // 2. Leaf body with rich 3D shading
     cairo_save(cr);
     cairo_translate(cr, x, y);
-
-    // Rotate with gentle tilt and flatten for horizontal resting perspective
     cairo_rotate(cr, angle);
-    cairo_scale(cr, 1.0f, flatness);
+    cairo_scale(cr, scale_x, scale_y);
 
     cairo_pattern_t *pat = cairo_pattern_create_linear(0, s * 0.40f, 0, -s * 0.90f);
-    cairo_pattern_add_color_stop_rgba(pat, 0.0, r * 1.05f, g * 1.08f, b * 0.85f, a);
+    cairo_pattern_add_color_stop_rgba(pat, 0.0, r * 1.06f, g * 1.08f, b * 0.85f, a);
     cairo_pattern_add_color_stop_rgba(pat, 0.65, r, g, b, a);
-    cairo_pattern_add_color_stop_rgba(pat, 1.0, r * 0.82f, g * 0.58f, b * 0.50f, a * 0.95f);
+    cairo_pattern_add_color_stop_rgba(pat, 1.0, r * 0.80f, g * 0.55f, b * 0.45f, a * 0.95f);
     cairo_set_source(cr, pat);
 
     if (shape_type == 0) {
@@ -403,17 +475,25 @@ static void autumn_render(SeasonInstance *inst, cairo_t *cr) {
     // 1. Render all landed leaves on dock (clean, no artificial lines!)
     if (inst->bar_y > 0 && inst->bar_y < (float)inst->height) {
         for (int i = 0; i < MAX_LANDED_LEAVES; i++) {
-            if (!st->landed[i].active) continue;
+            LandedLeaf *ll = &st->landed[i];
+            if (!ll->active) continue;
 
-            float alpha = st->landed[i].alpha;
-            if (st->landed[i].life < 8.0f) {
-                alpha *= (st->landed[i].life / 8.0f);
+            float alpha = ll->alpha;
+            if (ll->life < 8.0f) {
+                alpha *= (ll->life / 8.0f);
             }
-            float py = inst->bar_y + st->landed[i].offset_y;
-            render_landed_leaf(cr, st->landed[i].x, py, st->landed[i].size,
-                               st->landed[i].angle, st->landed[i].flatness,
-                               st->landed[i].shape_type,
-                               st->landed[i].r, st->landed[i].g, st->landed[i].b, alpha);
+
+            float shadow_opacity = 0.25f;
+            if (ll->settle_time > 0.0f) {
+                float t = 1.0f - (ll->settle_time / ll->settle_duration);
+                shadow_opacity *= (1.0f - (1.0f - t) * (1.0f - t));
+            }
+
+            render_landed_leaf(cr, ll->x, ll->current_y, ll->size,
+                               ll->angle, ll->scale_x, ll->scale_y,
+                               shadow_opacity,
+                               ll->shape_type,
+                               ll->r, ll->g, ll->b, alpha);
         }
     }
 
