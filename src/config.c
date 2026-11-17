@@ -70,6 +70,7 @@ void config_set_defaults(AppConfig *cfg) {
     cfg->panel_at_top = false;
     cfg->target_fps = 0; // 0 = Follow monitor native refresh rates (VSync, 60/100/144+ Hz)
     cfg->fountain_height = 2; // 0=Off, 1=Low(~150px), 2=Medium(~260px, Default), 3=High(~420px), 4=Max(~600px)
+    cfg->foliage_bed = true; // Default to having a soft organic bed under petals/leaves on dock
 }
 
 bool config_load(AppConfig *cfg) {
@@ -129,6 +130,8 @@ bool config_load(AppConfig *cfg) {
             cfg->target_fps = g_key_file_get_integer(kf, grp, "target_fps", NULL);
         if (g_key_file_has_key(kf, grp, "fountain_height", NULL))
             cfg->fountain_height = g_key_file_get_integer(kf, grp, "fountain_height", NULL);
+        if (g_key_file_has_key(kf, grp, "foliage_bed", NULL))
+            cfg->foliage_bed = g_key_file_get_boolean(kf, grp, "foliage_bed", NULL);
     }
 
     g_key_file_free(kf);
@@ -160,6 +163,7 @@ bool config_save(const AppConfig *cfg) {
     g_key_file_set_boolean(kf, grp, "panel_at_top", cfg->panel_at_top);
     g_key_file_set_integer(kf, grp, "target_fps", cfg->target_fps);
     g_key_file_set_integer(kf, grp, "fountain_height", cfg->fountain_height);
+    g_key_file_set_boolean(kf, grp, "foliage_bed", cfg->foliage_bed);
 
     GError *error = NULL;
     if (!g_key_file_save_to_file(kf, path, &error)) {

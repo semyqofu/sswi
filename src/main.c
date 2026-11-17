@@ -14,20 +14,22 @@ static void print_usage(const char *prog) {
     printf("  -d, --daemon         Start SSWI in background mode\n");
     printf("  -q, --quit           Stop the running SSWI daemon\n");
     printf("  -s, --status         Print current status of the running daemon\n\n");
-    printf("Interactive Actions (Winter):\n");
+    printf("Interactive Actions:\n");
     printf("  --season <name>      Switch active season (winter, spring, summer, autumn)\n");
-    printf("  -t, --tractor        🚜 Call snowplow tractor to shovel and scatter snow\n");
+    printf("  -t, --tractor        🚜 Call snowplow tractor (or wind sweep/gust for spring & autumn)\n");
+    printf("  --sweep, --gust      💨 Sweep leaves/petals from the panel with a wind vortex\n");
     printf("  --snowman            ⛄ Spawn a cute snowman on the navigation bar\n");
-    printf("  --toggle             ❄️ Toggle snowfall on/off\n");
-    printf("  --enable             Turn snowfall on\n");
-    printf("  --disable            Pause snowfall (0.0%% CPU usage)\n");
-    printf("  --clear              🧹 Clear accumulated snow mounds from the navigation bar\n\n");
+    printf("  --toggle             ❄️ Toggle precipitation/season effects on/off\n");
+    printf("  --enable             Turn season effects on\n");
+    printf("  --disable            Pause season effects (0.0%% CPU usage)\n");
+    printf("  --clear              🧹 Clear accumulated mounds/leaves from the navigation bar\n\n");
     printf("Settings Overrides:\n");
-    printf("  --density <1-6>      Set snowfall density (1:Zen(25), 2:Very Light(50), 3:Light(100), 4:Med(200), 5:Heavy(400), 6:Blizzard(800))\n");
-    printf("  --flakes <N>         Set exact number of snowflakes (e.g. 15, 30, 80)\n");
+    printf("  --density <1-6>      Set snowfall/foliage density (1:Zen(25), 2:Very Light(50), 3:Light(100), 4:Med(200), 5:Heavy(400), 6:Blizzard(800))\n");
+    printf("  --flakes <N>         Set exact number of particles (e.g. 15, 30, 80)\n");
     printf("  --offset <N>         Set vertical bar offset (default 6 for end4pc rounded dock)\n");
     printf("  --fps <N>            Set target FPS (0: Monitor Native / VSync, 30, 40, 60)\n");
-    printf("  --fountain <0-4>     Set snow flick fountain height (0:Off, 1:Low, 2:Med, 3:High, 4:Max)\n");
+    printf("  --fountain <0-4>     Set particle flick fountain height (0:Off, 1:Low, 2:Med, 3:High, 4:Max)\n");
+    printf("  --bed <1|0|toggle>   Enable/disable organic foliage bed under petals/leaves on panel\n");
     printf("  --wind <0-3>         Set wind force (0:Calm, 1:Breeze, 2:Fresh, 3:Storm)\n");
     printf("  --speed <float>      Set fall speed factor (0.4:Zen, 0.7:Slow, 1.0:Normal, 1.4:Fast, 2.0:Storm)\n");
     printf("  -h, --help           Show this help message\n");
@@ -61,7 +63,8 @@ int main(int argc, char **argv) {
 
         // Action commands forwarded to running daemon via IPC
         char resp[512] = {0};
-        if (strcmp(arg, "-t") == 0 || strcmp(arg, "--tractor") == 0) {
+        if (strcmp(arg, "-t") == 0 || strcmp(arg, "--tractor") == 0 ||
+            strcmp(arg, "--sweep") == 0 || strcmp(arg, "--gust") == 0) {
             if (ipc_send_command("TRACTOR", resp, sizeof(resp))) {
                 printf("%s", resp);
                 return 0;
@@ -213,6 +216,17 @@ int main(int argc, char **argv) {
         if (strcmp(arg, "--speed") == 0 && argc > 2) {
             char cmd[64];
             snprintf(cmd, sizeof(cmd), "SPEED:%s", argv[2]);
+            if (ipc_send_command(cmd, resp, sizeof(resp))) {
+                printf("%s", resp);
+                return 0;
+            } else {
+                fprintf(stderr, "Error: SSWI daemon is not running.\n");
+                return 1;
+            }
+        }
+        if (strcmp(arg, "--bed") == 0 && argc > 2) {
+            char cmd[64];
+            snprintf(cmd, sizeof(cmd), "BED:%s", argv[2]);
             if (ipc_send_command(cmd, resp, sizeof(resp))) {
                 printf("%s", resp);
                 return 0;

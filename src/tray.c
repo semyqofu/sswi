@@ -87,6 +87,12 @@ static void on_toggle_accumulation(GtkCheckMenuItem *item, gpointer user_data) {
     SSWI_LOG("Dock accumulation: %s", g_config.snow_accumulation ? "ON" : "OFF");
 }
 
+static void on_toggle_foliage_bed(GtkCheckMenuItem *item, gpointer user_data) {
+    g_config.foliage_bed = gtk_check_menu_item_get_active(item);
+    config_save(&g_config);
+    SSWI_LOG("Dock foliage bed: %s", g_config.foliage_bed ? "ON" : "OFF");
+}
+
 static void on_toggle_auto_tractor(GtkCheckMenuItem *item, gpointer user_data) {
     g_config.auto_tractor = gtk_check_menu_item_get_active(item);
     config_save(&g_config);
@@ -221,6 +227,10 @@ void tray_rebuild_menu(void) {
         g_signal_connect(item_clear, "activate", G_CALLBACK(on_clear_action), NULL);
         gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_clear);
     } else if (is_spring) {
+        GtkWidget *item_tractor = gtk_menu_item_new_with_label("🌸💨 Весенний вихрь (сдуть лепестки)");
+        g_signal_connect(item_tractor, "activate", G_CALLBACK(on_call_tractor), NULL);
+        gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_tractor);
+
         GtkWidget *item_breeze = gtk_menu_item_new_with_label("💨 Порыв весеннего ветра (вихрь лепестков)");
         g_signal_connect(item_breeze, "activate", G_CALLBACK(on_spring_breeze), NULL);
         gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_breeze);
@@ -245,6 +255,10 @@ void tray_rebuild_menu(void) {
         g_signal_connect(item_clear, "activate", G_CALLBACK(on_clear_action), NULL);
         gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_clear);
     } else if (is_autumn) {
+        GtkWidget *item_tractor = gtk_menu_item_new_with_label("🍂💨 Осенний шквал (сдуть листья)");
+        g_signal_connect(item_tractor, "activate", G_CALLBACK(on_call_tractor), NULL);
+        gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_tractor);
+
         GtkWidget *item_gust = gtk_menu_item_new_with_label("💨 Осенний порыв ветра (листоворот)");
         g_signal_connect(item_gust, "activate", G_CALLBACK(on_autumn_gust), NULL);
         gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_gust);
@@ -332,6 +346,14 @@ void tray_rebuild_menu(void) {
         gtk_menu_shell_append(GTK_MENU_SHELL(drifts_menu), item_acc);
         g_tray_mgr.item_accumulate_snow = item_acc;
 
+        if (is_spring || is_autumn) {
+            const char *bed_label = is_spring ? "🌸 Мягкая подстилка из лепестков" : "🍂 Осенняя подстилка из листвы";
+            GtkWidget *item_bed = gtk_check_menu_item_new_with_label(bed_label);
+            gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(item_bed), g_config.foliage_bed);
+            g_signal_connect(item_bed, "toggled", G_CALLBACK(on_toggle_foliage_bed), NULL);
+            gtk_menu_shell_append(GTK_MENU_SHELL(drifts_menu), item_bed);
+        }
+
         if (is_winter) {
             GtkWidget *item_auto_tr = gtk_check_menu_item_new_with_label("Авто-вызов трактора при завалах");
             gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(item_auto_tr), g_config.auto_tractor);
@@ -343,9 +365,13 @@ void tray_rebuild_menu(void) {
         gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_drifts);
     }
 
-    // --- 6. Winter-Only Fountain Height Submenu ---
-    if (is_winter) {
-        GtkWidget *item_fountain = gtk_menu_item_new_with_label("⛲ Высота взмаха снега (фонтан)");
+    // --- 6. Fountain Height Submenu (Winter, Spring, Autumn) ---
+    if (is_winter || is_spring || is_autumn) {
+        const char *fountain_title = "⛲ Высота взмаха снега (фонтан)";
+        if (is_spring) fountain_title = "⛲ Высота взмаха лепестков (фонтан)";
+        else if (is_autumn) fountain_title = "⛲ Высота взмаха листьев (фонтан)";
+
+        GtkWidget *item_fountain = gtk_menu_item_new_with_label(fountain_title);
         GtkWidget *fountain_menu = gtk_menu_new();
         gtk_menu_item_set_submenu(GTK_MENU_ITEM(item_fountain), fountain_menu);
 

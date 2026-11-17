@@ -82,6 +82,10 @@ static SeasonInstance* spring_create(int width, int height, float bar_y, int bar
 
     st->bar_len = width > 0 ? width : 1920;
     st->bar_petals = (float*)calloc(st->bar_len, sizeof(float));
+    for (int x = 0; x < st->bar_len; x++) {
+        float wave = sinf((float)x * 0.025f) * 1.5f + cosf((float)x * 0.062f) * 0.8f + 3.8f;
+        st->bar_petals[x] = fmaxf(1.8f, wave);
+    }
 
     int count = 110;
     if (count > MAX_SPRING_PETALS) count = MAX_SPRING_PETALS;
@@ -224,6 +228,16 @@ static void spring_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
 
                 st->landed_head = (st->landed_head + 1) % MAX_LANDED_PETALS;
                 if (st->landed_count < MAX_LANDED_PETALS) st->landed_count++;
+
+                // Deposit soft petal mulch into continuous bed
+                int ix = (int)p->x;
+                for (int d = -16; d <= 16; d++) {
+                    int cx = ix + d;
+                    if (cx >= 0 && cx < st->bar_len) {
+                        float g = 0.5f * (1.0f + cosf((float)d / 16.0f * (float)M_PI));
+                        st->bar_petals[cx] = fminf(st->bar_petals[cx] + 0.35f * g, 7.5f);
+                    }
+                }
             }
             init_petal(p, inst->width, inst->height, false);
         } else if (p->x < -50.0f || p->x > inst->width + 50.0f || p->y > inst->height + 20.0f) {
@@ -269,7 +283,7 @@ static void spring_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
             float dx = lp->x - st->drag_cur_x;
             float dy = py - st->drag_cur_y;
             float dist_sq = dx * dx + dy * dy;
-            if (dist_sq < 10000.0f && dist_sq > 1.0f) { // 100px
+            if (dist_sq < 10000.0f && dist_sq > 1.0f) {
                 float dist = sqrtf(dist_sq);
                 float force = (1.0f - dist / 100.0f) * 110.0f;
                 lp->x += (dx / dist) * force * fdt;
@@ -277,6 +291,130 @@ static void spring_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
             }
         }
     }
+
+    // 3. Update wind sweep wave (tractor analogue)
+    if (st->sweep_active) {
+        st->sweep_x += st->sweep_dir * st->sweep_speed * fdt;
+        st->sweep_wave_phase += 15.0f * fdt;
+
+        // Clear petal bed under wind wave
+        int cx0 = (int)(st->sweep_x - 30.0f);
+        int cx1 = (int)(st->sweep_x + 50.0f);
+        for (int cx = cx0; cx <= cx1; cx++) {
+            if (cx >= 0 && cx < st->bar_len) {
+                st->bar_petals[cx] = fmaxf(0.0f, st->bar_petals[cx] - 28.0f * fdt);
+            }
+        }
+
+        // Catch resting petals and launch into wind vortex
+        for (int i = 0; i < MAX_LANDED_PETALS; i++) {
+            LandedPetal *lp = &st->landed[i];
+            if (!lp->active) continue;
+
+            if (lp->x >= st->sweep_x - 40.0f && lp->x <= st->sweep_x + 50.0f) {
+                lp->active = false;
+                if (st->landed_count > 0) st->landed_count--;
+
+                for (int p_idx = 0; p_idx < st->active_petals_count; p_idx++) {
+                    SpringPetal *p = &st->petals[p_idx];
+                    if (p->y < 50.0f || p->y > (float)inst->height) {
+                        p->active = true;
+                        p->x = lp->x;
+                        p->y = lp->current_y - sswi_randf(2.0f, 15.0f);
+                        p->size = lp->size;
+                        p->angle = lp->angle;
+                        p->angular_vel = sswi_randf(12.0f, 24.0f) * (rand() % 2 == 0 ? 1.0f : -1.0f);
+                        p->vx = sswi_randf(280.0f, 520.0f) * st->sweep_dir;
+                        p->vy = sswi_randf(-240.0f, -440.0f);
+                        p->alpha = lp->alpha;
+                        p->r = lp->r; p->g = lp->g; p->b = lp->b;
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (st->sweep_x > (float)inst->width + 160.0f) {
+            st->sweep_active = false;
+        }
+    }
+}
+
+static void render_spring_bed(cairo_t *cr, SpringState *st, float bar_y, int width, float alpha) {
+    if (!st || !st->bar_petals || width <= 0) return;
+
+    // Contact shadow
+    cairo_save(cr);
+    cairo_set_source_rgba(cr, 0.0f, 0.0f, 0.0f, alpha * 0.16f);
+    cairo_rectangle(cr, 0, bar_y + 0.5f, width, 2.5f);
+    cairo_fill(cr);
+    cairo_restore(cr);
+
+    // Continuous petal mound contour
+    cairo_save(cr);
+    cairo_new_path(cr);
+    cairo_move_to(cr, 0, bar_y + 2.5f);
+    for (int x = 0; x <= width; x += 4) {
+        float h = (x < st->bar_len) ? st->bar_petals[x] : 3.0f;
+        cairo_line_to(cr, (float)x, bar_y - h);
+    }
+    cairo_line_to(cr, (float)width, bar_y + 2.5f);
+    cairo_close_path(cr);
+
+    cairo_pattern_t *pat = cairo_pattern_create_linear(0, bar_y - 8.0f, 0, bar_y + 2.5f);
+    cairo_pattern_add_color_stop_rgba(pat, 0.0, 1.0f, 0.88f, 0.94f, alpha * 0.88f);
+    cairo_pattern_add_color_stop_rgba(pat, 0.5, 0.98f, 0.65f, 0.78f, alpha * 0.85f);
+    cairo_pattern_add_color_stop_rgba(pat, 1.0, 0.85f, 0.42f, 0.58f, alpha * 0.82f);
+    cairo_set_source(cr, pat);
+    cairo_fill(cr);
+    cairo_pattern_destroy(pat);
+
+    cairo_restore(cr);
+}
+
+static void render_wind_sweep(cairo_t *cr, float sweep_x, float bar_y, float phase, bool is_spring) {
+    cairo_save(cr);
+
+    for (int r = 0; r < 4; r++) {
+        float r_offset = (float)r * 18.0f;
+        float rx = sweep_x - r_offset;
+        float h_curl = 35.0f + sinf(phase + (float)r) * 15.0f;
+        float w_curl = 65.0f + cosf(phase * 0.8f + (float)r) * 20.0f;
+
+        cairo_new_path(cr);
+        cairo_move_to(cr, rx - 90.0f, bar_y + 2.0f);
+        cairo_curve_to(cr, rx - 30.0f, bar_y - 8.0f,
+                           rx + 20.0f, bar_y - h_curl * 0.6f,
+                           rx + w_curl, bar_y - h_curl);
+        cairo_curve_to(cr, rx + w_curl + 25.0f, bar_y - h_curl - 12.0f,
+                           rx + w_curl + 10.0f, bar_y - h_curl - 28.0f,
+                           rx + w_curl - 10.0f, bar_y - h_curl - 16.0f);
+
+        if (is_spring) {
+            cairo_set_source_rgba(cr, 1.0f, 0.92f, 0.96f, 0.38f - (float)r * 0.07f);
+        } else {
+            cairo_set_source_rgba(cr, 1.0f, 0.88f, 0.65f, 0.38f - (float)r * 0.07f);
+        }
+        cairo_set_line_width(cr, 2.2f - (float)r * 0.3f);
+        cairo_stroke(cr);
+    }
+
+    for (int p = 0; p < 8; p++) {
+        float p_ang = phase * 2.0f + (float)p * 0.785f;
+        float p_dist = 20.0f + sinf(phase + (float)p) * 16.0f;
+        float px = sweep_x + cosf(p_ang) * p_dist + 20.0f;
+        float py = bar_y - 25.0f + sinf(p_ang) * (p_dist * 0.6f);
+
+        if (is_spring) {
+            cairo_set_source_rgba(cr, 1.0f, 0.80f, 0.90f, 0.65f);
+        } else {
+            cairo_set_source_rgba(cr, 1.0f, 0.75f, 0.20f, 0.65f);
+        }
+        cairo_arc(cr, px, py, 2.0f, 0, 2.0 * M_PI);
+        cairo_fill(cr);
+    }
+
+    cairo_restore(cr);
 }
 
 // Render a petal tumbling gracefully through the air
@@ -360,7 +498,12 @@ static void spring_render(SeasonInstance *inst, cairo_t *cr) {
     cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
     cairo_set_antialias(cr, CAIRO_ANTIALIAS_GRAY);
 
-    // 1. Render all landed petals resting cleanly and naturally on the dock
+    // 1. Render soft petal bed along the dock if enabled
+    if (g_config.foliage_bed && inst->bar_y > 0 && inst->bar_y < (float)inst->height) {
+        render_spring_bed(cr, st, inst->bar_y, inst->width, 0.95f);
+    }
+
+    // 2. Render all landed petals resting cleanly and naturally on the dock
     if (inst->bar_y > 0 && inst->bar_y < (float)inst->height) {
         for (int i = 0; i < MAX_LANDED_PETALS; i++) {
             LandedPetal *lp = &st->landed[i];
@@ -384,7 +527,12 @@ static void spring_render(SeasonInstance *inst, cairo_t *cr) {
         }
     }
 
-    // 2. Render falling sakura petals with 3D fluttering
+    // 3. Render wind sweep wave (tractor analogue)
+    if (st->sweep_active) {
+        render_wind_sweep(cr, st->sweep_x, inst->bar_y, st->sweep_wave_phase, true);
+    }
+
+    // 4. Render falling sakura petals with 3D fluttering
     for (int i = 0; i < st->active_petals_count; i++) {
         SpringPetal *p = &st->petals[i];
         if (!p->active) continue;
@@ -426,6 +574,17 @@ static void spring_action(SeasonInstance *inst, const char *action) {
         }
         st->landed_count = 0;
         st->landed_head = 0;
+    } else if (strcmp(action, "TRACTOR") == 0 || strcmp(action, "tractor") == 0 ||
+               strcmp(action, "SWEEP") == 0 || strcmp(action, "sweep") == 0 ||
+               strcmp(action, "GUST") == 0 || strcmp(action, "gust") == 0) {
+        if (!st->sweep_active) {
+            st->sweep_active = true;
+            st->sweep_dir = 1.0f;
+            st->sweep_x = -120.0f;
+            st->sweep_speed = 720.0f;
+            st->sweep_wave_phase = 0.0f;
+            SSWI_LOG("Spring wind sweep dispatched!");
+        }
     } else if (strcmp(action, "BREEZE") == 0 || strcmp(action, "breeze") == 0) {
         for (int i = 0; i < st->active_petals_count; i++) {
             st->petals[i].vx += sswi_randf(40.0f, 90.0f);
@@ -481,25 +640,131 @@ static void spring_on_pointer_press(SeasonInstance *inst, float x, float y, guin
     if (!inst || !inst->priv) return;
     SpringState *st = (SpringState*)inst->priv;
     st->pointer_down = true;
+    st->drag_start_x = x;
+    st->drag_start_y = y;
     st->drag_cur_x = x;
     st->drag_cur_y = y;
     st->last_drag_x = x;
     st->last_drag_y = y;
+    st->drag_min_x = x;
+    st->drag_max_x = x;
+    st->drag_max_y = y;
+    st->drag_start_time = time;
+    st->drag_last_time = time;
+    st->drag_vel_y = 0.0f;
 }
 
 static void spring_on_pointer_release(SeasonInstance *inst, float x, float y, guint button, double time, const AppConfig *cfg) {
     if (!inst || !inst->priv) return;
     SpringState *st = (SpringState*)inst->priv;
+    if (!st->pointer_down || button != 1) return;
     st->pointer_down = false;
+
+    float dx = x - st->drag_start_x;
+    float dy = y - st->drag_start_y;
+    float bar_y = inst->bar_y;
+
+    bool is_flick_up = (dy <= -16.0f) || (st->drag_vel_y < -160.0f) || (st->drag_max_y - y > 18.0f);
+
+    if (is_flick_up && cfg->fountain_height > 0) {
+        float min_x = st->drag_min_x - 24.0f;
+        float max_x = st->drag_max_x + 24.0f;
+        if (min_x < 0.0f) min_x = 0.0f;
+        if (max_x > (float)inst->width) max_x = (float)inst->width;
+
+        float height_mult = 0.95f;
+        switch (cfg->fountain_height) {
+            case 1: height_mult = 0.65f; break; // Low (~150px)
+            case 2: height_mult = 0.95f; break; // Medium (~260px)
+            case 3: height_mult = 1.30f; break; // High (~420px)
+            case 4: height_mult = 1.65f; break; // Max (~600px)
+            default: height_mult = 0.95f; break;
+        }
+
+        float flick_power = fminf(fabsf(st->drag_vel_y) * 0.015f, 6.0f);
+
+        int launched = 0;
+        for (int i = 0; i < MAX_LANDED_PETALS; i++) {
+            LandedPetal *lp = &st->landed[i];
+            if (!lp->active) continue;
+
+            if (lp->x >= min_x && lp->x <= max_x) {
+                lp->active = false;
+                if (st->landed_count > 0) st->landed_count--;
+
+                for (int p_idx = 0; p_idx < st->active_petals_count; p_idx++) {
+                    SpringPetal *p = &st->petals[p_idx];
+                    if (p->y < 50.0f || p->y > (float)inst->height) {
+                        p->active = true;
+                        p->x = lp->x;
+                        p->y = bar_y - sswi_randf(2.0f, 12.0f);
+                        p->size = lp->size;
+                        p->angle = lp->angle;
+                        p->angular_vel = sswi_randf(-8.0f, 8.0f);
+
+                        float ang = (float)(M_PI * sswi_randf(0.24, 0.76));
+                        float spd = (sswi_randf(20.0f, 32.0f) + flick_power * 2.0f) * height_mult * 15.0f;
+                        p->vx = cosf(ang) * spd + (dx * 0.25f) + (cfg->wind * 20.0f);
+                        p->vy = -sinf(ang) * spd;
+                        p->alpha = lp->alpha;
+                        p->r = lp->r; p->g = lp->g; p->b = lp->b;
+                        launched++;
+                        break;
+                    }
+                }
+            }
+        }
+
+        // Scoop bed in launched region
+        int ix0 = (int)min_x;
+        int ix1 = (int)max_x;
+        for (int cx = ix0; cx <= ix1; cx++) {
+            if (cx >= 0 && cx < st->bar_len) {
+                st->bar_petals[cx] = fmaxf(0.0f, st->bar_petals[cx] - 4.5f);
+            }
+        }
+
+        int needed = 22 - launched;
+        if (needed > 0) {
+            for (int k = 0; k < needed; k++) {
+                for (int p_idx = 0; p_idx < st->active_petals_count; p_idx++) {
+                    SpringPetal *p = &st->petals[p_idx];
+                    if (p->y < 50.0f || p->y > (float)inst->height) {
+                        init_petal(p, inst->width, inst->height, false);
+                        p->x = sswi_randf(min_x, max_x);
+                        p->y = bar_y - sswi_randf(2.0f, 10.0f);
+                        float ang = (float)(M_PI * sswi_randf(0.25, 0.75));
+                        float spd = (sswi_randf(18.0f, 30.0f) + flick_power * 2.0f) * height_mult * 15.0f;
+                        p->vx = cosf(ang) * spd + (dx * 0.20f) + (cfg->wind * 20.0f);
+                        p->vy = -sinf(ang) * spd;
+                        p->angular_vel = sswi_randf(-8.0f, 8.0f);
+                        break;
+                    }
+                }
+            }
+        }
+        SSWI_LOG("Petal fountain flicked! %d petals launched", launched + needed);
+    }
 }
 
 static void spring_on_pointer_motion(SeasonInstance *inst, float x, float y, double time) {
     if (!inst || !inst->priv) return;
     SpringState *st = (SpringState*)inst->priv;
+    if (!st->pointer_down) return;
+
+    float dt_ptr = (float)(time - st->drag_last_time);
+    if (dt_ptr > 0.001f) {
+        st->drag_vel_y = (y - st->last_drag_y) / dt_ptr;
+    }
     st->last_drag_x = st->drag_cur_x;
     st->last_drag_y = st->drag_cur_y;
     st->drag_cur_x = x;
     st->drag_cur_y = y;
+    st->drag_last_time = time;
+
+    if (x < st->drag_min_x) st->drag_min_x = x;
+    if (x > st->drag_max_x) st->drag_max_x = x;
+    if (y > st->drag_max_y) st->drag_max_y = y;
 }
 
 const SeasonOps g_spring_ops = {

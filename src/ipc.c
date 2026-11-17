@@ -32,9 +32,9 @@ static float parse_float_safe(const char *str) {
 
 static void handle_client_command(int client_fd, const char *cmd) {
     char response[256] = "OK\n";
-    if (strncmp(cmd, "TRACTOR", 7) == 0) {
+    if (strncmp(cmd, "TRACTOR", 7) == 0 || strncmp(cmd, "SWEEP", 5) == 0 || strncmp(cmd, "GUST", 4) == 0) {
         layer_manager_trigger_action("tractor");
-        g_snprintf(response, sizeof(response), "OK: Tractor dispatched across screens\n");
+        g_snprintf(response, sizeof(response), "OK: Wind sweep / tractor dispatched across screens\n");
     } else if (strncmp(cmd, "TOGGLE", 6) == 0) {
         bool new_state = !g_config.enabled;
         layer_manager_set_enabled(new_state);
@@ -59,12 +59,26 @@ static void handle_client_command(int client_fd, const char *cmd) {
         g_snprintf(response, sizeof(response), "OK: Snowman summoned on the bar\n");
     } else if (strncmp(cmd, "STATUS", 6) == 0) {
         g_snprintf(response, sizeof(response),
-            "Season: %s | Enabled: %s | Density: %d (%d flakes) | Wind: %.2f | Bar: %dpx (+%.1fpx) | Fountain: level %d | Accumulation: %s\n",
+            "Season: %s | Enabled: %s | Density: %d (%d flakes) | Wind: %.2f | Bar: %dpx (+%.1fpx) | Fountain: level %d | Accumulation: %s | Bed: %s\n",
             g_config.season, g_config.enabled ? "yes" : "no",
             g_config.density, g_config.max_flakes,
             g_config.wind, g_config.panel_height, g_config.panel_offset_y,
             g_config.fountain_height,
-            g_config.snow_accumulation ? "on" : "off");
+            g_config.snow_accumulation ? "on" : "off",
+            g_config.foliage_bed ? "on" : "off");
+    } else if (strncmp(cmd, "BED:", 4) == 0) {
+        const char *val = cmd + 4;
+        while (*val == ' ') val++;
+        if (g_ascii_strcasecmp(val, "toggle") == 0) {
+            g_config.foliage_bed = !g_config.foliage_bed;
+        } else if (g_ascii_strcasecmp(val, "1") == 0 || g_ascii_strcasecmp(val, "on") == 0 || g_ascii_strcasecmp(val, "true") == 0) {
+            g_config.foliage_bed = true;
+        } else if (g_ascii_strcasecmp(val, "0") == 0 || g_ascii_strcasecmp(val, "off") == 0 || g_ascii_strcasecmp(val, "false") == 0) {
+            g_config.foliage_bed = false;
+        }
+        config_save(&g_config);
+        tray_rebuild_menu();
+        g_snprintf(response, sizeof(response), "OK: Dock foliage bed %s\n", g_config.foliage_bed ? "enabled" : "disabled");
     } else if (strncmp(cmd, "QUIT", 4) == 0) {
         g_snprintf(response, sizeof(response), "OK: Shutting down SSWI daemon\n");
         write(client_fd, response, strlen(response));

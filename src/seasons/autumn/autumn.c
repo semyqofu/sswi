@@ -176,6 +176,10 @@ static SeasonInstance* autumn_create(int width, int height, float bar_y, int bar
 
     st->bar_len = width > 0 ? width : 1920;
     st->bar_leaves = (float*)calloc(st->bar_len, sizeof(float));
+    for (int x = 0; x < st->bar_len; x++) {
+        float wave = sinf((float)x * 0.022f) * 1.8f + cosf((float)x * 0.055f) * 1.0f + 4.0f;
+        st->bar_leaves[x] = fmaxf(2.0f, wave);
+    }
 
     int count = 95;
     if (count > MAX_AUTUMN_LEAVES) count = MAX_AUTUMN_LEAVES;
@@ -329,6 +333,16 @@ static void autumn_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
 
                 st->landed_head = (st->landed_head + 1) % MAX_LANDED_LEAVES;
                 if (st->landed_count < MAX_LANDED_LEAVES) st->landed_count++;
+
+                // Deposit autumn leaf mulch into continuous bed
+                int ix = (int)l->x;
+                for (int d = -18; d <= 18; d++) {
+                    int cx = ix + d;
+                    if (cx >= 0 && cx < st->bar_len) {
+                        float g = 0.5f * (1.0f + cosf((float)d / 18.0f * (float)M_PI));
+                        st->bar_leaves[cx] = fminf(st->bar_leaves[cx] + 0.40f * g, 8.5f);
+                    }
+                }
             }
             init_leaf(l, inst->width, inst->height, false);
         } else if (l->x < -60.0f || l->x > inst->width + 60.0f || l->y > inst->height + 30.0f) {
@@ -382,6 +396,123 @@ static void autumn_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
             }
         }
     }
+
+    // 3. Update wind sweep wave (tractor analogue for autumn)
+    if (st->sweep_active) {
+        st->sweep_x += st->sweep_dir * st->sweep_speed * fdt;
+        st->sweep_wave_phase += 15.0f * fdt;
+
+        // Clear leaf bed under wind wave
+        int cx0 = (int)(st->sweep_x - 30.0f);
+        int cx1 = (int)(st->sweep_x + 50.0f);
+        for (int cx = cx0; cx <= cx1; cx++) {
+            if (cx >= 0 && cx < st->bar_len) {
+                st->bar_leaves[cx] = fmaxf(0.0f, st->bar_leaves[cx] - 28.0f * fdt);
+            }
+        }
+
+        // Catch resting leaves and launch into swirling wind vortex
+        for (int i = 0; i < MAX_LANDED_LEAVES; i++) {
+            LandedLeaf *ll = &st->landed[i];
+            if (!ll->active) continue;
+
+            if (ll->x >= st->sweep_x - 40.0f && ll->x <= st->sweep_x + 50.0f) {
+                ll->active = false;
+                if (st->landed_count > 0) st->landed_count--;
+
+                for (int l_idx = 0; l_idx < st->active_leaves_count; l_idx++) {
+                    AutumnLeaf *leaf = &st->leaves[l_idx];
+                    if (leaf->y < 50.0f || leaf->y > (float)inst->height) {
+                        leaf->active = true;
+                        leaf->x = ll->x;
+                        leaf->y = ll->current_y - sswi_randf(2.0f, 15.0f);
+                        leaf->size = ll->size;
+                        leaf->angle = ll->angle;
+                        leaf->angular_vel = sswi_randf(12.0f, 24.0f) * (rand() % 2 == 0 ? 1.0f : -1.0f);
+                        leaf->vx = sswi_randf(280.0f, 520.0f) * st->sweep_dir;
+                        leaf->vy = sswi_randf(-240.0f, -440.0f);
+                        leaf->alpha = ll->alpha;
+                        leaf->shape_type = ll->shape_type;
+                        leaf->r = ll->r; leaf->g = ll->g; leaf->b = ll->b;
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (st->sweep_x > (float)inst->width + 160.0f) {
+            st->sweep_active = false;
+        }
+    }
+}
+
+static void render_autumn_bed(cairo_t *cr, AutumnState *st, float bar_y, int width, float alpha) {
+    if (!st || !st->bar_leaves || width <= 0) return;
+
+    // Contact shadow
+    cairo_save(cr);
+    cairo_set_source_rgba(cr, 0.0f, 0.0f, 0.0f, alpha * 0.18f);
+    cairo_rectangle(cr, 0, bar_y + 0.5f, width, 2.5f);
+    cairo_fill(cr);
+    cairo_restore(cr);
+
+    // Continuous leaf mulch bed contour
+    cairo_save(cr);
+    cairo_new_path(cr);
+    cairo_move_to(cr, 0, bar_y + 2.5f);
+    for (int x = 0; x <= width; x += 4) {
+        float h = (x < st->bar_len) ? st->bar_leaves[x] : 3.0f;
+        cairo_line_to(cr, (float)x, bar_y - h);
+    }
+    cairo_line_to(cr, (float)width, bar_y + 2.5f);
+    cairo_close_path(cr);
+
+    cairo_pattern_t *pat = cairo_pattern_create_linear(0, bar_y - 9.0f, 0, bar_y + 2.5f);
+    cairo_pattern_add_color_stop_rgba(pat, 0.0, 0.98f, 0.72f, 0.16f, alpha * 0.90f);
+    cairo_pattern_add_color_stop_rgba(pat, 0.5, 0.92f, 0.44f, 0.10f, alpha * 0.88f);
+    cairo_pattern_add_color_stop_rgba(pat, 1.0, 0.60f, 0.22f, 0.08f, alpha * 0.85f);
+    cairo_set_source(cr, pat);
+    cairo_fill(cr);
+    cairo_pattern_destroy(pat);
+
+    cairo_restore(cr);
+}
+
+static void render_autumn_wind_sweep(cairo_t *cr, float sweep_x, float bar_y, float phase) {
+    cairo_save(cr);
+
+    for (int r = 0; r < 4; r++) {
+        float r_offset = (float)r * 18.0f;
+        float rx = sweep_x - r_offset;
+        float h_curl = 35.0f + sinf(phase + (float)r) * 15.0f;
+        float w_curl = 65.0f + cosf(phase * 0.8f + (float)r) * 20.0f;
+
+        cairo_new_path(cr);
+        cairo_move_to(cr, rx - 90.0f, bar_y + 2.0f);
+        cairo_curve_to(cr, rx - 30.0f, bar_y - 8.0f,
+                           rx + 20.0f, bar_y - h_curl * 0.6f,
+                           rx + w_curl, bar_y - h_curl);
+        cairo_curve_to(cr, rx + w_curl + 25.0f, bar_y - h_curl - 12.0f,
+                           rx + w_curl + 10.0f, bar_y - h_curl - 28.0f,
+                           rx + w_curl - 10.0f, bar_y - h_curl - 16.0f);
+
+        cairo_set_source_rgba(cr, 1.0f, 0.88f, 0.65f, 0.38f - (float)r * 0.07f);
+        cairo_set_line_width(cr, 2.2f - (float)r * 0.3f);
+        cairo_stroke(cr);
+    }
+
+    for (int p = 0; p < 8; p++) {
+        float p_ang = phase * 2.0f + (float)p * 0.785f;
+        float p_dist = 20.0f + sinf(phase + (float)p) * 16.0f;
+        float px = sweep_x + cosf(p_ang) * p_dist + 20.0f;
+        float py = bar_y - 25.0f + sinf(p_ang) * (p_dist * 0.6f);
+
+        cairo_set_source_rgba(cr, 1.0f, 0.75f, 0.20f, 0.65f);
+        cairo_arc(cr, px, py, 2.0f, 0, 2.0 * M_PI);
+        cairo_fill(cr);
+    }
+
+    cairo_restore(cr);
 }
 
 static void render_falling_leaf(cairo_t *cr, float x, float y, float s, float angle, float sway_phase, int shape_type, float r, float g, float b, float a) {
@@ -472,7 +603,12 @@ static void autumn_render(SeasonInstance *inst, cairo_t *cr) {
     cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
     cairo_set_antialias(cr, CAIRO_ANTIALIAS_GRAY);
 
-    // 1. Render all landed leaves on dock (clean, no artificial lines!)
+    // 1. Render autumn mulch bed on dock if enabled
+    if (g_config.foliage_bed && inst->bar_y > 0 && inst->bar_y < (float)inst->height) {
+        render_autumn_bed(cr, st, inst->bar_y, inst->width, 0.95f);
+    }
+
+    // 2. Render all landed leaves on dock
     if (inst->bar_y > 0 && inst->bar_y < (float)inst->height) {
         for (int i = 0; i < MAX_LANDED_LEAVES; i++) {
             LandedLeaf *ll = &st->landed[i];
@@ -497,7 +633,12 @@ static void autumn_render(SeasonInstance *inst, cairo_t *cr) {
         }
     }
 
-    // 2. Render falling leaves with tumbling flutter
+    // 3. Render wind sweep wave (tractor analogue)
+    if (st->sweep_active) {
+        render_autumn_wind_sweep(cr, st->sweep_x, inst->bar_y, st->sweep_wave_phase);
+    }
+
+    // 4. Render falling leaves with tumbling flutter
     for (int i = 0; i < st->active_leaves_count; i++) {
         AutumnLeaf *l = &st->leaves[i];
         if (!l->active) continue;
@@ -540,8 +681,24 @@ static void autumn_action(SeasonInstance *inst, const char *action) {
         }
         st->landed_count = 0;
         st->landed_head = 0;
+    } else if (strcmp(action, "TRACTOR") == 0 || strcmp(action, "tractor") == 0 ||
+               strcmp(action, "SWEEP") == 0 || strcmp(action, "sweep") == 0) {
+        if (!st->sweep_active) {
+            st->sweep_active = true;
+            st->sweep_dir = 1.0f;
+            st->sweep_x = -120.0f;
+            st->sweep_speed = 720.0f;
+            st->sweep_wave_phase = 0.0f;
+            SSWI_LOG("Autumn wind sweep dispatched!");
+        }
     } else if (strcmp(action, "GUST") == 0 || strcmp(action, "gust") == 0) {
-        // Wind gust swirls falling leaves
+        if (!st->sweep_active) {
+            st->sweep_active = true;
+            st->sweep_dir = 1.0f;
+            st->sweep_x = -120.0f;
+            st->sweep_speed = 720.0f;
+            st->sweep_wave_phase = 0.0f;
+        }
         for (int i = 0; i < st->active_leaves_count; i++) {
             st->leaves[i].vx += sswi_randf(40.0f, 100.0f);
             st->leaves[i].angular_vel += sswi_randf(4.0f, 8.0f);
@@ -567,25 +724,132 @@ static void autumn_on_pointer_press(SeasonInstance *inst, float x, float y, guin
     if (!inst || !inst->priv) return;
     AutumnState *st = (AutumnState*)inst->priv;
     st->pointer_down = true;
+    st->drag_start_x = x;
+    st->drag_start_y = y;
     st->drag_cur_x = x;
     st->drag_cur_y = y;
     st->last_drag_x = x;
     st->last_drag_y = y;
+    st->drag_min_x = x;
+    st->drag_max_x = x;
+    st->drag_max_y = y;
+    st->drag_start_time = time;
+    st->drag_last_time = time;
+    st->drag_vel_y = 0.0f;
 }
 
 static void autumn_on_pointer_release(SeasonInstance *inst, float x, float y, guint button, double time, const AppConfig *cfg) {
     if (!inst || !inst->priv) return;
     AutumnState *st = (AutumnState*)inst->priv;
+    if (!st->pointer_down || button != 1) return;
     st->pointer_down = false;
+
+    float dx = x - st->drag_start_x;
+    float dy = y - st->drag_start_y;
+    float bar_y = inst->bar_y;
+
+    bool is_flick_up = (dy <= -16.0f) || (st->drag_vel_y < -160.0f) || (st->drag_max_y - y > 18.0f);
+
+    if (is_flick_up && cfg->fountain_height > 0) {
+        float min_x = st->drag_min_x - 24.0f;
+        float max_x = st->drag_max_x + 24.0f;
+        if (min_x < 0.0f) min_x = 0.0f;
+        if (max_x > (float)inst->width) max_x = (float)inst->width;
+
+        float height_mult = 0.95f;
+        switch (cfg->fountain_height) {
+            case 1: height_mult = 0.65f; break; // Low (~150px)
+            case 2: height_mult = 0.95f; break; // Medium (~260px)
+            case 3: height_mult = 1.30f; break; // High (~420px)
+            case 4: height_mult = 1.65f; break; // Max (~600px)
+            default: height_mult = 0.95f; break;
+        }
+
+        float flick_power = fminf(fabsf(st->drag_vel_y) * 0.015f, 6.0f);
+
+        int launched = 0;
+        for (int i = 0; i < MAX_LANDED_LEAVES; i++) {
+            LandedLeaf *ll = &st->landed[i];
+            if (!ll->active) continue;
+
+            if (ll->x >= min_x && ll->x <= max_x) {
+                ll->active = false;
+                if (st->landed_count > 0) st->landed_count--;
+
+                for (int l_idx = 0; l_idx < st->active_leaves_count; l_idx++) {
+                    AutumnLeaf *leaf = &st->leaves[l_idx];
+                    if (leaf->y < 50.0f || leaf->y > (float)inst->height) {
+                        leaf->active = true;
+                        leaf->x = ll->x;
+                        leaf->y = bar_y - sswi_randf(2.0f, 12.0f);
+                        leaf->size = ll->size;
+                        leaf->angle = ll->angle;
+                        leaf->angular_vel = sswi_randf(-8.0f, 8.0f);
+
+                        float ang = (float)(M_PI * sswi_randf(0.24, 0.76));
+                        float spd = (sswi_randf(20.0f, 32.0f) + flick_power * 2.0f) * height_mult * 15.0f;
+                        leaf->vx = cosf(ang) * spd + (dx * 0.25f) + (cfg->wind * 20.0f);
+                        leaf->vy = -sinf(ang) * spd;
+                        leaf->alpha = ll->alpha;
+                        leaf->shape_type = ll->shape_type;
+                        leaf->r = ll->r; leaf->g = ll->g; leaf->b = ll->b;
+                        launched++;
+                        break;
+                    }
+                }
+            }
+        }
+
+        // Scoop leaf bed in launched region
+        int ix0 = (int)min_x;
+        int ix1 = (int)max_x;
+        for (int cx = ix0; cx <= ix1; cx++) {
+            if (cx >= 0 && cx < st->bar_len) {
+                st->bar_leaves[cx] = fmaxf(0.0f, st->bar_leaves[cx] - 4.5f);
+            }
+        }
+
+        int needed = 22 - launched;
+        if (needed > 0) {
+            for (int k = 0; k < needed; k++) {
+                for (int l_idx = 0; l_idx < st->active_leaves_count; l_idx++) {
+                    AutumnLeaf *leaf = &st->leaves[l_idx];
+                    if (leaf->y < 50.0f || leaf->y > (float)inst->height) {
+                        init_leaf(leaf, inst->width, inst->height, false);
+                        leaf->x = sswi_randf(min_x, max_x);
+                        leaf->y = bar_y - sswi_randf(2.0f, 10.0f);
+                        float ang = (float)(M_PI * sswi_randf(0.25, 0.75));
+                        float spd = (sswi_randf(18.0f, 30.0f) + flick_power * 2.0f) * height_mult * 15.0f;
+                        leaf->vx = cosf(ang) * spd + (dx * 0.20f) + (cfg->wind * 20.0f);
+                        leaf->vy = -sinf(ang) * spd;
+                        leaf->angular_vel = sswi_randf(-8.0f, 8.0f);
+                        break;
+                    }
+                }
+            }
+        }
+        SSWI_LOG("Autumn leaf fountain flicked! %d leaves launched", launched + needed);
+    }
 }
 
 static void autumn_on_pointer_motion(SeasonInstance *inst, float x, float y, double time) {
     if (!inst || !inst->priv) return;
     AutumnState *st = (AutumnState*)inst->priv;
+    if (!st->pointer_down) return;
+
+    float dt_ptr = (float)(time - st->drag_last_time);
+    if (dt_ptr > 0.001f) {
+        st->drag_vel_y = (y - st->last_drag_y) / dt_ptr;
+    }
     st->last_drag_x = st->drag_cur_x;
     st->last_drag_y = st->drag_cur_y;
     st->drag_cur_x = x;
     st->drag_cur_y = y;
+    st->drag_last_time = time;
+
+    if (x < st->drag_min_x) st->drag_min_x = x;
+    if (x > st->drag_max_x) st->drag_max_x = x;
+    if (y > st->drag_max_y) st->drag_max_y = y;
 }
 
 const SeasonOps g_autumn_ops = {

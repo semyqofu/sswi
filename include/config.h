@@ -20,6 +20,7 @@ typedef struct {
     bool panel_at_top;        // false = bottom, true = top
     int target_fps;           // default 40
     int fountain_height;      // 0: Off, 1: Low (~150px), 2: Medium (~260px), 3: High (~420px), 4: Max (~600px)
+    bool foliage_bed;         // Organic bed / mat on panel for spring petals & autumn leaves
 } AppConfig;
 
 extern AppConfig g_config;

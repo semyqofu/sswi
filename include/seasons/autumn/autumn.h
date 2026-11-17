@@ -66,12 +66,27 @@ typedef struct {
     float *bar_leaves;
     int bar_len;
 
-    // Mouse pointer interaction
+    // Wind sweep wave (tractor analogue for autumn)
+    bool sweep_active;
+    float sweep_x;
+    float sweep_speed;
+    float sweep_dir;
+    float sweep_wave_phase;
+
+    // Mouse pointer interaction & flick fountain
     bool pointer_down;
+    float drag_start_x;
+    float drag_start_y;
     float drag_cur_x;
     float drag_cur_y;
     float last_drag_x;
     float last_drag_y;
+    float drag_min_x;
+    float drag_max_x;
+    float drag_max_y;
+    float drag_vel_y;
+    double drag_start_time;
+    double drag_last_time;
 
     float elapsed_time;
 } AutumnState;
