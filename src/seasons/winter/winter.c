@@ -1428,15 +1428,6 @@ static void draw_rolling_drag_preview(cairo_t *cr, WinterState *st, float bar_y)
     cairo_fill(cr);
     cairo_restore(cr);
 
-    // Helpful glowing readiness halo around base once enough snow (>= 8.0) is gathered
-    if (g >= 8.0f) {
-        float pulse = 0.55f + 0.45f * sinf(st->elapsed_time * 6.0f);
-        cairo_set_source_rgba(cr, 0.55, 0.90, 1.0, 0.35 + 0.30 * pulse);
-        cairo_set_line_width(cr, 1.5);
-        cairo_arc(cr, (double)cur_x, (double)y1, (double)(r1 + 2.5f), 0.0, 2.0 * M_PI);
-        cairo_stroke(cr);
-    }
-
     // Main rotating rolled base snowball
     draw_shaded_snowball(cr, cur_x, y1, r1, st->drag_roll_angle, 1.2f, 0.96f);
 
