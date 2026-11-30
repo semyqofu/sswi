@@ -11,7 +11,7 @@ static void init_leaf(AutumnLeaf *l, int width, int height, bool random_y) {
     l->size = sswi_randf(13.0f, 21.0f);
     l->base_speed = sswi_randf(1.2f, 2.6f);
     l->vx = sswi_randf(-0.5f, 0.5f);
-    l->vy = l->base_speed;
+    l->vy = l->base_speed * 32.0f;
     l->angle = sswi_randf(0.0f, 6.28f);
     l->angular_vel = sswi_randf(-1.8f, 1.8f);
     l->sway_phase = sswi_randf(0.0f, 6.28f);
@@ -362,6 +362,18 @@ static SeasonInstance* autumn_create(int width, int height, float bar_y, int bar
     return inst;
 }
 
+static AutumnLeaf* alloc_autumn_burst_slot(AutumnState *st, float height) {
+    for (int i = st->active_leaves_count; i < MAX_AUTUMN_LEAVES; i++) {
+        if (!st->leaves[i].active) return &st->leaves[i];
+    }
+    for (int i = 0; i < st->active_leaves_count; i++) {
+        if (st->leaves[i].y < 50.0f || st->leaves[i].y > height) {
+            return &st->leaves[i];
+        }
+    }
+    return NULL;
+}
+
 static void autumn_update(SeasonInstance *inst, double dt, const AppConfig *cfg) {
     if (!inst || !inst->priv) return;
     AutumnState *st = (AutumnState*)inst->priv;
@@ -376,23 +388,46 @@ static void autumn_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
     int target_count = cfg->max_flakes / 2;
     if (target_count < 20) target_count = 20;
     if (target_count > MAX_AUTUMN_LEAVES) target_count = MAX_AUTUMN_LEAVES;
+    if (target_count > st->active_leaves_count) {
+        for (int i = st->active_leaves_count; i < target_count; i++) {
+            if (!st->leaves[i].active) {
+                init_leaf(&st->leaves[i], inst->width, inst->height, true);
+            }
+        }
+    }
     st->active_leaves_count = target_count;
 
     float wind_x = cfg->wind * 50.0f;
     float limit_y = inst->bar_y > 0 ? inst->bar_y : (float)inst->height;
 
-    // 1. Update falling leaves
+    // 1. Update falling & burst leaves
     float speed = cfg->speed_factor > 0.1f ? cfg->speed_factor : 1.0f;
-    for (int i = 0; i < st->active_leaves_count; i++) {
+    float vx_drag = expf(-1.25f * fdt);
+    float ang_drag = expf(-1.80f * fdt);
+
+    for (int i = 0; i < MAX_AUTUMN_LEAVES; i++) {
         AutumnLeaf *l = &st->leaves[i];
         if (!l->active) continue;
 
         l->sway_phase += l->sway_speed * (0.4f + 0.6f * speed) * fdt;
         l->angle += l->angular_vel * (0.4f + 0.6f * speed) * fdt;
+        if (fabsf(l->angular_vel) > 2.4f) {
+            l->angular_vel *= ang_drag;
+        }
+
+        // True gravity / air-resistance settling toward natural terminal glide speed
+        float term_vy = l->base_speed * 32.0f * speed;
+        if (l->vy < term_vy) {
+            l->vy += 520.0f * fdt;
+            if (l->vy > term_vy) l->vy = term_vy;
+        } else if (l->vy > term_vy) {
+            l->vy += (term_vy - l->vy) * fminf(1.0f, 3.0f * fdt);
+        }
+        l->vx *= vx_drag;
 
         float sway = sinf(l->sway_phase) * l->sway_amp * 22.0f;
         l->x += (l->vx + wind_x + sway) * fdt;
-        l->y += (l->vy * 32.0f * speed) * fdt;
+        l->y += l->vy * fdt;
 
         // Pointer scatter
         if (st->pointer_down) {
@@ -408,8 +443,8 @@ static void autumn_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
             }
         }
 
-        // Landing check on dock
-        if (l->y >= limit_y) {
+        // Landing check on dock (only while descending!)
+        if (l->vy > 0.0f && l->y >= limit_y) {
             if (cfg->snow_accumulation && limit_y < (float)inst->height - 5.0f) {
                 // Land smoothly with physical continuity into resting pose
                 int lidx = st->landed_head;
@@ -418,7 +453,7 @@ static void autumn_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
                 ll->offset_y = sswi_randf(-1.0f, 3.5f);
                 ll->start_x = l->x;
                 ll->x = l->x;
-                ll->coast_vx = (l->vx + wind_x * 0.35f) * 0.5f;
+                ll->coast_vx = (l->vx + wind_x * 0.35f) * 0.4f;
 
                 ll->start_y = l->y;
                 ll->target_y = inst->bar_y + ll->offset_y;
@@ -470,9 +505,17 @@ static void autumn_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
                     }
                 }
             }
-            init_leaf(l, inst->width, inst->height, false);
+            if (i < st->active_leaves_count) {
+                init_leaf(l, inst->width, inst->height, false);
+            } else {
+                l->active = false;
+            }
         } else if (l->x < -60.0f || l->x > inst->width + 60.0f || l->y > inst->height + 30.0f) {
-            init_leaf(l, inst->width, inst->height, false);
+            if (i < st->active_leaves_count) {
+                init_leaf(l, inst->width, inst->height, false);
+            } else {
+                l->active = false;
+            }
         }
     }
 
@@ -537,7 +580,7 @@ static void autumn_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
             }
         }
 
-        // Catch resting leaves and launch into swirling wind vortex
+        // Catch resting leaves and launch into horizontal sweeping wind stream
         for (int i = 0; i < MAX_LANDED_LEAVES; i++) {
             LandedLeaf *ll = &st->landed[i];
             if (!ll->active) continue;
@@ -546,23 +589,37 @@ static void autumn_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
                 ll->active = false;
                 if (st->landed_count > 0) st->landed_count--;
 
-                for (int l_idx = 0; l_idx < st->active_leaves_count; l_idx++) {
-                    AutumnLeaf *leaf = &st->leaves[l_idx];
-                    if (leaf->y < 50.0f || leaf->y > (float)inst->height) {
-                        leaf->active = true;
-                        leaf->x = ll->x;
-                        leaf->y = ll->current_y - sswi_randf(2.0f, 15.0f);
-                        leaf->size = ll->size;
-                        leaf->angle = ll->angle;
-                        leaf->angular_vel = sswi_randf(12.0f, 24.0f) * (rand() % 2 == 0 ? 1.0f : -1.0f);
-                        leaf->vx = sswi_randf(280.0f, 520.0f) * st->sweep_dir;
-                        leaf->vy = sswi_randf(-240.0f, -440.0f);
-                        leaf->alpha = ll->alpha;
-                        leaf->shape_type = ll->shape_type;
-                        leaf->r = ll->r; leaf->g = ll->g; leaf->b = ll->b;
-                        break;
-                    }
+                AutumnLeaf *leaf = alloc_autumn_burst_slot(st, (float)inst->height);
+                if (leaf) {
+                    leaf->active = true;
+                    leaf->base_speed = sswi_randf(1.3f, 2.4f);
+                    leaf->sway_amp = sswi_randf(2.0f, 3.6f);
+                    leaf->sway_speed = sswi_randf(1.6f, 3.0f);
+                    leaf->sway_phase = sswi_randf(0.0f, 6.28f);
+                    leaf->x = ll->x;
+                    leaf->y = ll->current_y - sswi_randf(2.0f, 12.0f);
+                    leaf->size = ll->size;
+                    leaf->angle = ll->angle;
+                    leaf->angular_vel = sswi_randf(8.0f, 16.0f) * (rand() % 2 == 0 ? 1.0f : -1.0f);
+                    leaf->vx = sswi_randf(340.0f, 600.0f) * st->sweep_dir;
+                    leaf->vy = -sswi_randf(115.0f, 215.0f);
+                    leaf->alpha = ll->alpha;
+                    leaf->shape_type = ll->shape_type;
+                    leaf->r = ll->r; leaf->g = ll->g; leaf->b = ll->b;
                 }
+            }
+        }
+
+        // Also sweep low airborne leaves sideways with the gust
+        for (int i = 0; i < MAX_AUTUMN_LEAVES; i++) {
+            AutumnLeaf *leaf = &st->leaves[i];
+            if (!leaf->active) continue;
+            if (leaf->x >= st->sweep_x - 90.0f && leaf->x <= st->sweep_x + 75.0f &&
+                leaf->y >= limit_y - 95.0f && leaf->y <= limit_y + 4.0f &&
+                fabsf(leaf->vx) < 220.0f) {
+                leaf->vx = sswi_randf(300.0f, 520.0f) * st->sweep_dir;
+                leaf->vy = fminf(leaf->vy, -sswi_randf(80.0f, 175.0f));
+                leaf->angular_vel = sswi_randf(6.0f, 14.0f) * (rand() % 2 == 0 ? 1.0f : -1.0f);
             }
         }
 
@@ -700,8 +757,8 @@ static void autumn_render(SeasonInstance *inst, cairo_t *cr) {
         season_render_wind_gust(cr, st->sweep_x, inst->bar_y, st->sweep_wave_phase, st->sweep_dir, false);
     }
 
-    // 4. Render falling leaves with tumbling flutter
-    for (int i = 0; i < st->active_leaves_count; i++) {
+    // 4. Render falling & burst leaves with tumbling flutter
+    for (int i = 0; i < MAX_AUTUMN_LEAVES; i++) {
         AutumnLeaf *l = &st->leaves[i];
         if (!l->active) continue;
         render_falling_leaf(cr, l->x, l->y, l->size, l->angle, l->sway_phase,
@@ -822,16 +879,16 @@ static void autumn_on_pointer_release(SeasonInstance *inst, float x, float y, gu
         if (min_x < 0.0f) min_x = 0.0f;
         if (max_x > (float)inst->width) max_x = (float)inst->width;
 
-        float height_mult = 0.95f;
+        float base_v0 = 475.0f;
         switch (cfg->fountain_height) {
-            case 1: height_mult = 0.65f; break; // Low (~150px)
-            case 2: height_mult = 0.95f; break; // Medium (~260px)
-            case 3: height_mult = 1.30f; break; // High (~420px)
-            case 4: height_mult = 1.65f; break; // Max (~600px)
-            default: height_mult = 0.95f; break;
+            case 1: base_v0 = 335.0f; break; // Low (~150px)
+            case 2: base_v0 = 475.0f; break; // Medium (~260px)
+            case 3: base_v0 = 620.0f; break; // High (~420px)
+            case 4: base_v0 = 760.0f; break; // Max (~600px)
+            default: base_v0 = 475.0f; break;
         }
 
-        float flick_power = fminf(fabsf(st->drag_vel_y) * 0.015f, 6.0f);
+        float flick_bonus = fminf(fabsf(st->drag_vel_y) * 0.04f, 40.0f);
 
         int launched = 0;
         for (int i = 0; i < MAX_LANDED_LEAVES; i++) {
@@ -842,26 +899,27 @@ static void autumn_on_pointer_release(SeasonInstance *inst, float x, float y, gu
                 ll->active = false;
                 if (st->landed_count > 0) st->landed_count--;
 
-                for (int l_idx = 0; l_idx < st->active_leaves_count; l_idx++) {
-                    AutumnLeaf *leaf = &st->leaves[l_idx];
-                    if (leaf->y < 50.0f || leaf->y > (float)inst->height) {
-                        leaf->active = true;
-                        leaf->x = ll->x;
-                        leaf->y = bar_y - sswi_randf(2.0f, 12.0f);
-                        leaf->size = ll->size;
-                        leaf->angle = ll->angle;
-                        leaf->angular_vel = sswi_randf(-8.0f, 8.0f);
+                AutumnLeaf *leaf = alloc_autumn_burst_slot(st, (float)inst->height);
+                if (leaf) {
+                    leaf->active = true;
+                    leaf->base_speed = sswi_randf(1.3f, 2.4f);
+                    leaf->sway_amp = sswi_randf(2.0f, 3.6f);
+                    leaf->sway_speed = sswi_randf(1.6f, 3.0f);
+                    leaf->sway_phase = sswi_randf(0.0f, 6.28f);
+                    leaf->x = ll->x;
+                    leaf->y = bar_y - sswi_randf(2.0f, 10.0f);
+                    leaf->size = ll->size;
+                    leaf->angle = ll->angle;
+                    leaf->angular_vel = sswi_randf(-7.0f, 7.0f);
 
-                        float ang = (float)(M_PI * sswi_randf(0.24, 0.76));
-                        float spd = (sswi_randf(20.0f, 32.0f) + flick_power * 2.0f) * height_mult * 15.0f;
-                        leaf->vx = cosf(ang) * spd + (dx * 0.25f) + (cfg->wind * 20.0f);
-                        leaf->vy = -sinf(ang) * spd;
-                        leaf->alpha = ll->alpha;
-                        leaf->shape_type = ll->shape_type;
-                        leaf->r = ll->r; leaf->g = ll->g; leaf->b = ll->b;
-                        launched++;
-                        break;
-                    }
+                    float ang = (float)(M_PI * sswi_randf(0.30, 0.70));
+                    float spd = sswi_randf(0.84f, 1.03f) * (base_v0 + flick_bonus);
+                    leaf->vx = cosf(ang) * spd * 0.72f + (dx * 0.45f) + (cfg->wind * 25.0f);
+                    leaf->vy = -sinf(ang) * spd;
+                    leaf->alpha = ll->alpha;
+                    leaf->shape_type = ll->shape_type;
+                    leaf->r = ll->r; leaf->g = ll->g; leaf->b = ll->b;
+                    launched++;
                 }
             }
         }
@@ -875,26 +933,21 @@ static void autumn_on_pointer_release(SeasonInstance *inst, float x, float y, gu
             }
         }
 
-        int needed = 22 - launched;
-        if (needed > 0) {
-            for (int k = 0; k < needed; k++) {
-                for (int l_idx = 0; l_idx < st->active_leaves_count; l_idx++) {
-                    AutumnLeaf *leaf = &st->leaves[l_idx];
-                    if (leaf->y < 50.0f || leaf->y > (float)inst->height) {
-                        init_leaf(leaf, inst->width, inst->height, false);
-                        leaf->x = sswi_randf(min_x, max_x);
-                        leaf->y = bar_y - sswi_randf(2.0f, 10.0f);
-                        float ang = (float)(M_PI * sswi_randf(0.25, 0.75));
-                        float spd = (sswi_randf(18.0f, 30.0f) + flick_power * 2.0f) * height_mult * 15.0f;
-                        leaf->vx = cosf(ang) * spd + (dx * 0.20f) + (cfg->wind * 20.0f);
-                        leaf->vy = -sinf(ang) * spd;
-                        leaf->angular_vel = sswi_randf(-8.0f, 8.0f);
-                        break;
-                    }
-                }
-            }
+        int needed = 20 - launched;
+        for (int k = 0; k < needed; k++) {
+            AutumnLeaf *leaf = alloc_autumn_burst_slot(st, (float)inst->height);
+            if (!leaf) break;
+            init_leaf(leaf, inst->width, inst->height, false);
+            leaf->x = sswi_randf(min_x, max_x);
+            leaf->y = bar_y - sswi_randf(2.0f, 10.0f);
+            float ang = (float)(M_PI * sswi_randf(0.30, 0.70));
+            float spd = sswi_randf(0.82f, 1.02f) * (base_v0 + flick_bonus);
+            leaf->vx = cosf(ang) * spd * 0.72f + (dx * 0.40f) + (cfg->wind * 25.0f);
+            leaf->vy = -sinf(ang) * spd;
+            leaf->angular_vel = sswi_randf(-7.0f, 7.0f);
+            launched++;
         }
-        SSWI_LOG("Autumn leaf fountain flicked! %d leaves launched", launched + needed);
+        SSWI_LOG("Autumn leaf fountain flicked! %d leaves launched (level %d)", launched, cfg->fountain_height);
     }
 }
 
