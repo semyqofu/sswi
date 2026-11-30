@@ -400,14 +400,14 @@ static void autumn_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
     // 3. Update wind sweep wave (tractor analogue for autumn)
     if (st->sweep_active) {
         st->sweep_x += st->sweep_dir * st->sweep_speed * fdt;
-        st->sweep_wave_phase += 15.0f * fdt;
+        st->sweep_wave_phase += 11.5f * fdt;
 
         // Clear leaf bed under wind wave
-        int cx0 = (int)(st->sweep_x - 30.0f);
-        int cx1 = (int)(st->sweep_x + 50.0f);
+        int cx0 = (int)(st->sweep_x - 50.0f);
+        int cx1 = (int)(st->sweep_x + 60.0f);
         for (int cx = cx0; cx <= cx1; cx++) {
             if (cx >= 0 && cx < st->bar_len) {
-                st->bar_leaves[cx] = fmaxf(0.0f, st->bar_leaves[cx] - 28.0f * fdt);
+                st->bar_leaves[cx] = fmaxf(0.0f, st->bar_leaves[cx] - 95.0f * fdt);
             }
         }
 
@@ -416,7 +416,7 @@ static void autumn_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
             LandedLeaf *ll = &st->landed[i];
             if (!ll->active) continue;
 
-            if (ll->x >= st->sweep_x - 40.0f && ll->x <= st->sweep_x + 50.0f) {
+            if (ll->x >= st->sweep_x - 65.0f && ll->x <= st->sweep_x + 65.0f) {
                 ll->active = false;
                 if (st->landed_count > 0) st->landed_count--;
 
@@ -440,7 +440,7 @@ static void autumn_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
             }
         }
 
-        if (st->sweep_x > (float)inst->width + 160.0f) {
+        if (st->sweep_x > (float)inst->width + 260.0f) {
             st->sweep_active = false;
         }
     }
@@ -474,43 +474,6 @@ static void render_autumn_bed(cairo_t *cr, AutumnState *st, float bar_y, int wid
     cairo_set_source(cr, pat);
     cairo_fill(cr);
     cairo_pattern_destroy(pat);
-
-    cairo_restore(cr);
-}
-
-static void render_autumn_wind_sweep(cairo_t *cr, float sweep_x, float bar_y, float phase) {
-    cairo_save(cr);
-
-    for (int r = 0; r < 4; r++) {
-        float r_offset = (float)r * 18.0f;
-        float rx = sweep_x - r_offset;
-        float h_curl = 35.0f + sinf(phase + (float)r) * 15.0f;
-        float w_curl = 65.0f + cosf(phase * 0.8f + (float)r) * 20.0f;
-
-        cairo_new_path(cr);
-        cairo_move_to(cr, rx - 90.0f, bar_y + 2.0f);
-        cairo_curve_to(cr, rx - 30.0f, bar_y - 8.0f,
-                           rx + 20.0f, bar_y - h_curl * 0.6f,
-                           rx + w_curl, bar_y - h_curl);
-        cairo_curve_to(cr, rx + w_curl + 25.0f, bar_y - h_curl - 12.0f,
-                           rx + w_curl + 10.0f, bar_y - h_curl - 28.0f,
-                           rx + w_curl - 10.0f, bar_y - h_curl - 16.0f);
-
-        cairo_set_source_rgba(cr, 1.0f, 0.88f, 0.65f, 0.38f - (float)r * 0.07f);
-        cairo_set_line_width(cr, 2.2f - (float)r * 0.3f);
-        cairo_stroke(cr);
-    }
-
-    for (int p = 0; p < 8; p++) {
-        float p_ang = phase * 2.0f + (float)p * 0.785f;
-        float p_dist = 20.0f + sinf(phase + (float)p) * 16.0f;
-        float px = sweep_x + cosf(p_ang) * p_dist + 20.0f;
-        float py = bar_y - 25.0f + sinf(p_ang) * (p_dist * 0.6f);
-
-        cairo_set_source_rgba(cr, 1.0f, 0.75f, 0.20f, 0.65f);
-        cairo_arc(cr, px, py, 2.0f, 0, 2.0 * M_PI);
-        cairo_fill(cr);
-    }
 
     cairo_restore(cr);
 }
@@ -635,7 +598,7 @@ static void autumn_render(SeasonInstance *inst, cairo_t *cr) {
 
     // 3. Render wind sweep wave (tractor analogue)
     if (st->sweep_active) {
-        render_autumn_wind_sweep(cr, st->sweep_x, inst->bar_y, st->sweep_wave_phase);
+        season_render_wind_gust(cr, st->sweep_x, inst->bar_y, st->sweep_wave_phase, st->sweep_dir, false);
     }
 
     // 4. Render falling leaves with tumbling flutter
@@ -686,8 +649,8 @@ static void autumn_action(SeasonInstance *inst, const char *action) {
         if (!st->sweep_active) {
             st->sweep_active = true;
             st->sweep_dir = 1.0f;
-            st->sweep_x = -120.0f;
-            st->sweep_speed = 720.0f;
+            st->sweep_x = -140.0f;
+            st->sweep_speed = 540.0f;
             st->sweep_wave_phase = 0.0f;
             SSWI_LOG("Autumn wind sweep dispatched!");
         }
@@ -695,8 +658,8 @@ static void autumn_action(SeasonInstance *inst, const char *action) {
         if (!st->sweep_active) {
             st->sweep_active = true;
             st->sweep_dir = 1.0f;
-            st->sweep_x = -120.0f;
-            st->sweep_speed = 720.0f;
+            st->sweep_x = -140.0f;
+            st->sweep_speed = 540.0f;
             st->sweep_wave_phase = 0.0f;
         }
         for (int i = 0; i < st->active_leaves_count; i++) {

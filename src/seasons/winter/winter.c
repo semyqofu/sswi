@@ -280,22 +280,22 @@ static void winter_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
     // 3. Tractor Update
     if (st->tractor_active) {
         st->tractor_x += st->tractor_dir * st->tractor_speed * (float)dt;
-        st->wheel_rot += (st->tractor_dir * st->tractor_speed / 14.0f) * (float)dt;
+        st->wheel_rot += (st->tractor_dir * st->tractor_speed / 15.0f) * (float)dt;
         st->beacon_phase += (float)dt;
-        st->tractor_y = (float)bar_y - 48.0f; // Tractor rests right on the bar edge
+        st->tractor_y = (float)bar_y - 49.0f; // Wheels (bottom y=50) rest cleanly on the bar edge
 
-        // Exhaust smoke emission
+        // Exhaust smoke emission aligned with vertical chrome stack tip
         st->smoke_timer += (float)dt;
-        if (st->smoke_timer >= 0.10f) {
+        if (st->smoke_timer >= 0.085f) {
             st->smoke_timer = 0.0f;
-            float exhaust_x = st->tractor_x + (st->tractor_dir > 0 ? 48.0f : 42.0f);
-            float exhaust_y = st->tractor_y + 8.0f;
+            float exhaust_x = st->tractor_x + (st->tractor_dir > 0 ? 52.0f : 58.0f);
+            float exhaust_y = st->tractor_y + 1.5f;
             emit_smoke_particle(st, exhaust_x, exhaust_y);
         }
 
         // Snowplow blade clears snow & generates spray fountain
-        int plow_x = (int)(st->tractor_x + (st->tractor_dir > 0 ? 78.0f : 12.0f));
-        int plow_reach = 14;
+        int plow_x = (int)(st->tractor_x + (st->tractor_dir > 0 ? 96.0f : 14.0f));
+        int plow_reach = 15;
         for (int dx = -plow_reach; dx <= plow_reach; dx++) {
             int cx = plow_x + dx;
             if (cx >= 0 && cx < width) {
@@ -314,7 +314,7 @@ static void winter_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
         }
 
         // Tractor plows through any snowmen in its path!
-        float blade_x = st->tractor_x + (st->tractor_dir > 0 ? 80.0f : 12.0f);
+        float blade_x = st->tractor_x + (st->tractor_dir > 0 ? 98.0f : 12.0f);
         for (int s = 0; s < MAX_SNOWMEN; s++) {
             if (st->snowmen[s].active) {
                 Snowman *sm = &st->snowmen[s];
@@ -420,142 +420,518 @@ static void winter_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
     }
 }
 
+static void draw_tractor_wheel(cairo_t *cr, double cx, double cy, double outer_r, double rim_r, double hub_r, int lugs, double rot) {
+    double tire_r = outer_r - 1.5;
+
+    // Rotating heavy-duty angled rubber tread lugs
+    cairo_set_source_rgb(cr, 0.09, 0.10, 0.12);
+    for (int i = 0; i < lugs; i++) {
+        double ang = rot + (double)i * (2.0 * M_PI / (double)lugs);
+        cairo_save(cr);
+        cairo_translate(cr, cx + cos(ang) * tire_r, cy + sin(ang) * tire_r);
+        cairo_rotate(cr, ang);
+        cairo_rectangle(cr, -1.2, -2.0, 2.8, 4.0);
+        cairo_fill(cr);
+        cairo_restore(cr);
+    }
+
+    // Tire body with radial rubber shading
+    cairo_pattern_t *tire_grad = cairo_pattern_create_radial(cx - tire_r * 0.25, cy - tire_r * 0.25, rim_r * 0.8, cx, cy, tire_r);
+    cairo_pattern_add_color_stop_rgb(tire_grad, 0.0, 0.24, 0.26, 0.30);
+    cairo_pattern_add_color_stop_rgb(tire_grad, 0.6, 0.15, 0.16, 0.19);
+    cairo_pattern_add_color_stop_rgb(tire_grad, 1.0, 0.09, 0.10, 0.12);
+    cairo_set_source(cr, tire_grad);
+    cairo_arc(cr, cx, cy, tire_r, 0, 2.0 * M_PI);
+    cairo_fill(cr);
+    cairo_pattern_destroy(tire_grad);
+
+    // Subtle sidewall ring highlight
+    cairo_set_source_rgba(cr, 0.40, 0.44, 0.50, 0.32);
+    cairo_set_line_width(cr, 1.0);
+    cairo_arc(cr, cx, cy, (tire_r + rim_r) * 0.52, 0, 2.0 * M_PI);
+    cairo_stroke(cr);
+
+    // Recessed rim outer lip shadow
+    cairo_set_source_rgb(cr, 0.45, 0.36, 0.05);
+    cairo_arc(cr, cx, cy, rim_r + 0.8, 0, 2.0 * M_PI);
+    cairo_fill(cr);
+
+    // Deep-dish municipal safety-yellow wheel rim
+    cairo_pattern_t *rim_grad = cairo_pattern_create_radial(cx - rim_r * 0.3, cy - rim_r * 0.3, 1.0, cx, cy, rim_r);
+    cairo_pattern_add_color_stop_rgb(rim_grad, 0.0, 1.00, 0.90, 0.32);
+    cairo_pattern_add_color_stop_rgb(rim_grad, 0.75, 0.94, 0.76, 0.12);
+    cairo_pattern_add_color_stop_rgb(rim_grad, 1.0, 0.72, 0.54, 0.06);
+    cairo_set_source(cr, rim_grad);
+    cairo_arc(cr, cx, cy, rim_r, 0, 2.0 * M_PI);
+    cairo_fill(cr);
+    cairo_pattern_destroy(rim_grad);
+
+    // Inner recessed dish groove
+    cairo_set_source_rgba(cr, 0.35, 0.25, 0.04, 0.55);
+    cairo_set_line_width(cr, 1.1);
+    cairo_arc(cr, cx, cy, rim_r * 0.68, 0, 2.0 * M_PI);
+    cairo_stroke(cr);
+
+    // Rotating structural ribs / spokes
+    cairo_set_source_rgba(cr, 0.38, 0.28, 0.06, 0.75);
+    cairo_set_line_width(cr, 1.4);
+    for (int i = 0; i < 4; i++) {
+        double ang = rot + (double)i * (M_PI / 2.0);
+        cairo_move_to(cr, cx + cos(ang) * hub_r, cy + sin(ang) * hub_r);
+        cairo_line_to(cr, cx + cos(ang) * (rim_r * 0.88), cy + sin(ang) * (rim_r * 0.88));
+        cairo_stroke(cr);
+    }
+
+    // Lug bolts around hub
+    double bolt_ring = hub_r + (rim_r - hub_r) * 0.45;
+    cairo_set_source_rgb(cr, 0.22, 0.22, 0.24);
+    for (int i = 0; i < 6; i++) {
+        double ang = rot + (double)i * (M_PI / 3.0);
+        cairo_arc(cr, cx + cos(ang) * bolt_ring, cy + sin(ang) * bolt_ring, 0.85, 0, 2.0 * M_PI);
+        cairo_fill(cr);
+    }
+
+    // Center axle cap with metallic highlight
+    cairo_set_source_rgb(cr, 0.22, 0.24, 0.28);
+    cairo_arc(cr, cx, cy, hub_r, 0, 2.0 * M_PI);
+    cairo_fill(cr);
+    cairo_set_source_rgba(cr, 0.75, 0.80, 0.86, 0.7);
+    cairo_arc(cr, cx - hub_r * 0.25, cy - hub_r * 0.25, hub_r * 0.38, 0, 2.0 * M_PI);
+    cairo_fill(cr);
+}
+
 static void draw_tractor_body(cairo_t *cr, float x, float y, int dir, float wheel_rot, float beacon_phase) {
     cairo_save(cr);
     cairo_translate(cr, x, y);
     if (dir < 0) {
         cairo_scale(cr, -1.0, 1.0);
-        cairo_translate(cr, -90.0, 0.0);
+        cairo_translate(cr, -110.0, 0.0);
     }
 
-    // 1. Chassis
-    cairo_set_source_rgb(cr, 0.18, 0.19, 0.22);
-    cairo_rectangle(cr, 14, 32, 62, 10);
+    double bob = sin((double)beacon_phase * 28.0) * 0.42;
+
+    // 0. Soft elliptical ground contact shadow under tractor & blade
+    cairo_save(cr);
+    cairo_translate(cr, 57.0, 50.5);
+    cairo_scale(cr, 1.0, 0.14);
+    cairo_pattern_t *sh_grad = cairo_pattern_create_radial(0, 0, 10.0, 0, 0, 54.0);
+    cairo_pattern_add_color_stop_rgba(sh_grad, 0.0, 0.08, 0.14, 0.24, 0.46);
+    cairo_pattern_add_color_stop_rgba(sh_grad, 0.75, 0.10, 0.16, 0.28, 0.22);
+    cairo_pattern_add_color_stop_rgba(sh_grad, 1.0, 0.10, 0.16, 0.28, 0.0);
+    cairo_set_source(cr, sh_grad);
+    cairo_arc(cr, 0, 0, 54.0, 0, 2.0 * M_PI);
+    cairo_fill(cr);
+    cairo_pattern_destroy(sh_grad);
+    cairo_restore(cr);
+
+    // 1. Volumetric forward headlight & cab worklight cones illuminating snow ahead
+    cairo_pattern_t *beam_grad = cairo_pattern_create_linear(76.0, 23.0, 168.0, 44.0);
+    cairo_pattern_add_color_stop_rgba(beam_grad, 0.0, 1.0, 0.96, 0.72, 0.34);
+    cairo_pattern_add_color_stop_rgba(beam_grad, 0.45, 1.0, 0.95, 0.65, 0.12);
+    cairo_pattern_add_color_stop_rgba(beam_grad, 1.0, 1.0, 0.95, 0.65, 0.0);
+    cairo_set_source(cr, beam_grad);
+    cairo_move_to(cr, 76.0, 22.0 + bob);
+    cairo_line_to(cr, 168.0, 14.0);
+    cairo_line_to(cr, 168.0, 52.0);
+    cairo_line_to(cr, 76.0, 25.5 + bob);
+    cairo_close_path(cr);
+    cairo_fill(cr);
+    cairo_pattern_destroy(beam_grad);
+
+    cairo_save(cr);
+    cairo_translate(cr, 0.0, bob);
+
+    // 2. Heavy cast-iron chassis frame, rear tow bracket, fuel tank & boarding steps
+    cairo_set_source_rgb(cr, 0.14, 0.15, 0.18);
+    cairo_rectangle(cr, 13.0, 30.0, 65.0, 9.0);
     cairo_fill(cr);
 
-    // 2. Engine Hood (Bright Winter Orange/Red)
-    cairo_set_source_rgb(cr, 0.95, 0.35, 0.12);
+    // Boarding steps between axles
+    cairo_set_source_rgb(cr, 0.22, 0.24, 0.28);
+    cairo_rectangle(cr, 39.0, 35.0, 14.0, 10.0);
+    cairo_fill(cr);
+    cairo_set_source_rgb(cr, 0.68, 0.72, 0.78);
+    cairo_rectangle(cr, 40.5, 38.0, 11.0, 1.4);
+    cairo_rectangle(cr, 40.5, 42.0, 11.0, 1.4);
+    cairo_fill(cr);
+
+    // Front cast bumper / ballast block
+    cairo_set_source_rgb(cr, 0.24, 0.26, 0.30);
+    cairo_rectangle(cr, 73.0, 29.0, 7.0, 10.0);
+    cairo_fill(cr);
+
+    // 3. Articulated snowplow push arm & gleaming chrome hydraulic lift cylinder
+    cairo_set_source_rgb(cr, 0.18, 0.20, 0.24);
+    cairo_set_line_width(cr, 4.2);
+    cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+    cairo_move_to(cr, 58.0, 37.0);
+    cairo_line_to(cr, 92.0, 42.5);
+    cairo_stroke(cr);
+
+    // Secondary stabilizer brace
+    cairo_set_line_width(cr, 2.4);
+    cairo_move_to(cr, 75.0, 32.0);
+    cairo_line_to(cr, 91.0, 35.0);
+    cairo_stroke(cr);
+
+    // Hydraulic cylinder barrel + bright chrome piston rod
+    cairo_set_source_rgb(cr, 0.15, 0.16, 0.19);
+    cairo_set_line_width(cr, 3.6);
+    cairo_move_to(cr, 65.0, 28.5);
+    cairo_line_to(cr, 79.0, 31.5);
+    cairo_stroke(cr);
+    cairo_set_source_rgb(cr, 0.85, 0.90, 0.96);
+    cairo_set_line_width(cr, 1.8);
+    cairo_move_to(cr, 79.0, 31.5);
+    cairo_line_to(cr, 90.0, 34.0);
+    cairo_stroke(cr);
+    cairo_set_line_cap(cr, CAIRO_LINE_CAP_BUTT);
+
+    // 4. Chrome vertical exhaust stack with heat shield & bouncing rain cap
+    cairo_pattern_t *exh_grad = cairo_pattern_create_linear(49.5, 0.0, 53.5, 0.0);
+    cairo_pattern_add_color_stop_rgb(exh_grad, 0.0, 0.26, 0.28, 0.32);
+    cairo_pattern_add_color_stop_rgb(exh_grad, 0.4, 0.90, 0.93, 0.97);
+    cairo_pattern_add_color_stop_rgb(exh_grad, 1.0, 0.34, 0.36, 0.40);
+    cairo_set_source(cr, exh_grad);
+    cairo_move_to(cr, 50.0, 19.0);
+    cairo_line_to(cr, 50.0, 3.5);
+    cairo_curve_to(cr, 50.0, 2.0, 51.8, 1.2, 53.5, 1.5);
+    cairo_line_to(cr, 52.8, 3.8);
+    cairo_line_to(cr, 52.8, 19.0);
+    cairo_close_path(cr);
+    cairo_fill(cr);
+    cairo_pattern_destroy(exh_grad);
+
+    // Perforated heat shield sleeve
+    cairo_set_source_rgb(cr, 0.20, 0.22, 0.25);
+    cairo_rectangle(cr, 49.4, 11.5, 4.0, 7.0);
+    cairo_fill(cr);
+    cairo_set_source_rgba(cr, 0.72, 0.76, 0.82, 0.7);
+    cairo_rectangle(cr, 50.2, 12.6, 1.0, 1.2);
+    cairo_rectangle(cr, 50.2, 15.0, 1.0, 1.2);
+    cairo_fill(cr);
+
+    // Hinged exhaust flapper cap jiggling with diesel rhythm
+    cairo_save(cr);
+    cairo_translate(cr, 50.0, 2.5);
+    cairo_rotate(cr, -0.42 - 0.22 * fabs(sin((double)beacon_phase * 22.0)));
+    cairo_set_source_rgb(cr, 0.24, 0.26, 0.30);
+    cairo_rectangle(cr, -1.0, -1.0, 5.2, 1.3);
+    cairo_fill(cr);
+    cairo_restore(cr);
+
+    // 5. Sleek tapered tractor engine hood & front radiator grille
+    cairo_pattern_t *hood_grad = cairo_pattern_create_linear(44.0, 17.0, 44.0, 34.0);
+    cairo_pattern_add_color_stop_rgb(hood_grad, 0.0, 1.00, 0.46, 0.18);
+    cairo_pattern_add_color_stop_rgb(hood_grad, 0.4, 0.94, 0.31, 0.10);
+    cairo_pattern_add_color_stop_rgb(hood_grad, 1.0, 0.70, 0.18, 0.06);
+    cairo_set_source(cr, hood_grad);
     cairo_new_sub_path(cr);
-    cairo_arc(cr, 65, 26, 6, -M_PI / 2.0, 0);
-    cairo_line_to(cr, 71, 38);
-    cairo_line_to(cr, 42, 38);
-    cairo_line_to(cr, 42, 20);
-    cairo_line_to(cr, 65, 20);
+    cairo_move_to(cr, 43.0, 17.5);
+    cairo_line_to(cr, 71.0, 19.2);
+    cairo_curve_to(cr, 75.5, 19.5, 77.2, 22.0, 77.4, 26.5);
+    cairo_line_to(cr, 76.2, 33.5);
+    cairo_line_to(cr, 43.0, 33.5);
     cairo_close_path(cr);
     cairo_fill_preserve(cr);
-    cairo_set_source_rgb(cr, 0.72, 0.20, 0.06);
-    cairo_set_line_width(cr, 1.2);
+    cairo_pattern_destroy(hood_grad);
+    cairo_set_source_rgb(cr, 0.56, 0.14, 0.04);
+    cairo_set_line_width(cr, 1.0);
     cairo_stroke(cr);
 
-    // Grille & Headlight
-    cairo_set_source_rgb(cr, 0.12, 0.12, 0.12);
-    cairo_rectangle(cr, 67, 26, 4, 10);
-    cairo_fill(cr);
-
-    cairo_set_source_rgba(cr, 1.0, 0.95, 0.35, 0.95);
-    cairo_arc(cr, 71, 23, 2.8, 0, 2.0 * M_PI);
-    cairo_fill(cr);
-
-    // 3. Cabin Body
-    cairo_set_source_rgb(cr, 0.90, 0.30, 0.10);
-    cairo_rectangle(cr, 16, 10, 26, 28);
-    cairo_fill(cr);
-
-    // Cabin White Snow Roof
-    cairo_set_source_rgb(cr, 0.96, 0.97, 0.99);
-    cairo_rectangle(cr, 13, 8, 32, 4);
-    cairo_fill(cr);
-
-    // Glass Window
-    cairo_set_source_rgba(cr, 0.55, 0.82, 0.95, 0.85);
-    cairo_rectangle(cr, 20, 14, 20, 16);
-    cairo_fill(cr);
-
-    // Window glare line
-    cairo_set_source_rgba(cr, 1.0, 1.0, 1.0, 0.55);
-    cairo_move_to(cr, 22, 28);
-    cairo_line_to(cr, 36, 14);
-    cairo_set_line_width(cr, 1.5);
+    // Hood glossy highlight stripe
+    cairo_set_source_rgba(cr, 1.0, 0.85, 0.68, 0.42);
+    cairo_set_line_width(cr, 1.3);
+    cairo_move_to(cr, 45.0, 19.0);
+    cairo_line_to(cr, 70.0, 20.5);
     cairo_stroke(cr);
 
-    // Driver in winter beanie!
-    cairo_set_source_rgb(cr, 0.18, 0.18, 0.22);
-    cairo_arc(cr, 28, 22, 4.5, 0, 2.0 * M_PI); // head
-    cairo_fill(cr);
-    cairo_set_source_rgb(cr, 0.88, 0.15, 0.15); // red hat
-    cairo_arc(cr, 28, 20, 4.2, M_PI, 2.0 * M_PI);
-    cairo_fill(cr);
-    cairo_set_source_rgb(cr, 1.0, 1.0, 1.0); // pom-pom
-    cairo_arc(cr, 28, 15.5, 1.8, 0, 2.0 * M_PI);
-    cairo_fill(cr);
-
-    // 4. Exhaust Pipe
-    cairo_set_source_rgb(cr, 0.28, 0.28, 0.30);
-    cairo_rectangle(cr, 46, 6, 3, 14);
-    cairo_fill(cr);
-    cairo_rectangle(cr, 47, 5, 4, 3);
-    cairo_fill(cr);
-
-    // 5. Flashing Amber Beacon
-    float strobe = (sinf(beacon_phase * 16.0f) + 1.0f) * 0.5f;
-    cairo_set_source_rgba(cr, 1.0, 0.72, 0.05, 0.5f + 0.5f * strobe);
-    cairo_arc(cr, 29, 6, 3.5, 0, 2.0 * M_PI);
-    cairo_fill(cr);
-    cairo_set_source_rgba(cr, 1.0, 0.85, 0.2, 0.3f * strobe);
-    cairo_arc(cr, 29, 6, 9.0, 0, 2.0 * M_PI);
-    cairo_fill(cr);
-
-    // 6. Snow Plow Blade (Front Wedge)
-    cairo_set_source_rgb(cr, 0.42, 0.48, 0.54);
-    cairo_move_to(cr, 70, 36);
-    cairo_line_to(cr, 86, 22);
-    cairo_line_to(cr, 89, 44);
-    cairo_line_to(cr, 74, 44);
-    cairo_close_path(cr);
-    cairo_fill_preserve(cr);
-    cairo_set_source_rgb(cr, 0.22, 0.28, 0.34);
-    cairo_set_line_width(cr, 1.5);
-    cairo_stroke(cr);
-
-    // Frost on blade
-    cairo_set_source_rgba(cr, 1.0, 1.0, 1.0, 0.85);
-    cairo_rectangle(cr, 74, 41, 16, 3);
-    cairo_fill(cr);
-
-    // 7. Large Rear Wheel
-    cairo_set_source_rgb(cr, 0.12, 0.13, 0.15); // Tire
-    cairo_arc(cr, 22, 42, 14, 0, 2.0 * M_PI);
-    cairo_fill(cr);
-    cairo_set_source_rgb(cr, 0.95, 0.82, 0.15); // Yellow Rim
-    cairo_arc(cr, 22, 42, 8, 0, 2.0 * M_PI);
-    cairo_fill(cr);
-    cairo_set_source_rgb(cr, 0.3, 0.3, 0.3); // Spokes
+    // Side ventilation cooling louvers (4 crisp slats)
+    cairo_set_source_rgb(cr, 0.22, 0.08, 0.04);
+    cairo_set_line_width(cr, 1.3);
     for (int i = 0; i < 4; i++) {
-        double ang = (double)wheel_rot + i * (M_PI / 2.0);
-        cairo_move_to(cr, 22 + cos(ang) * 2.0, 42 + sin(ang) * 2.0);
-        cairo_line_to(cr, 22 + cos(ang) * 7.5, 42 + sin(ang) * 7.5);
-        cairo_set_line_width(cr, 2.0);
+        double lx = 54.0 + i * 3.5;
+        cairo_move_to(cr, lx, 22.8);
+        cairo_line_to(cr, lx - 1.2, 28.5);
         cairo_stroke(cr);
     }
-    cairo_arc(cr, 22, 42, 3, 0, 2.0 * M_PI);
-    cairo_fill(cr);
 
-    // 8. Small Front Wheel
+    // Slanted black radiator grille & chrome emblem bar
     cairo_set_source_rgb(cr, 0.12, 0.13, 0.15);
-    cairo_arc(cr, 60, 44, 9, 0, 2.0 * M_PI);
+    cairo_move_to(cr, 72.5, 24.5);
+    cairo_line_to(cr, 77.3, 25.0);
+    cairo_line_to(cr, 76.4, 32.8);
+    cairo_line_to(cr, 72.0, 32.8);
+    cairo_close_path(cr);
     cairo_fill(cr);
-    cairo_set_source_rgb(cr, 0.95, 0.82, 0.15);
-    cairo_arc(cr, 60, 44, 5, 0, 2.0 * M_PI);
+    cairo_set_source_rgb(cr, 0.78, 0.82, 0.88);
+    cairo_rectangle(cr, 73.2, 26.5, 3.6, 1.0);
+    cairo_rectangle(cr, 73.0, 29.2, 3.5, 1.0);
     cairo_fill(cr);
-    for (int i = 0; i < 4; i++) {
-        double ang = (double)wheel_rot * 1.5 + i * (M_PI / 2.0);
-        cairo_move_to(cr, 60 + cos(ang) * 1.5, 44 + sin(ang) * 1.5);
-        cairo_line_to(cr, 60 + cos(ang) * 4.5, 44 + sin(ang) * 4.5);
-        cairo_set_line_width(cr, 1.5);
-        cairo_stroke(cr);
+
+    // Front molded headlight lens + warm glow
+    cairo_set_source_rgb(cr, 0.18, 0.19, 0.22);
+    cairo_arc(cr, 75.5, 22.6, 2.8, 0, 2.0 * M_PI);
+    cairo_fill(cr);
+    cairo_set_source_rgba(cr, 1.0, 0.96, 0.55, 0.98);
+    cairo_arc(cr, 75.9, 22.6, 2.0, 0, 2.0 * M_PI);
+    cairo_fill(cr);
+
+    // 6. Panoramic Cab Frame, Interior, Driver & Frosted Roof
+    // Cab base body
+    cairo_pattern_t *cab_grad = cairo_pattern_create_linear(14.0, 8.0, 14.0, 33.0);
+    cairo_pattern_add_color_stop_rgb(cab_grad, 0.0, 0.94, 0.34, 0.12);
+    cairo_pattern_add_color_stop_rgb(cab_grad, 1.0, 0.76, 0.20, 0.06);
+    cairo_set_source(cr, cab_grad);
+    cairo_move_to(cr, 14.0, 32.5);
+    cairo_line_to(cr, 16.5, 8.5);
+    cairo_line_to(cr, 43.0, 8.5);
+    cairo_line_to(cr, 46.2, 18.0);
+    cairo_line_to(cr, 45.0, 32.5);
+    cairo_close_path(cr);
+    cairo_fill(cr);
+    cairo_pattern_destroy(cab_grad);
+
+    // Panoramic tinted glass cutout area
+    cairo_pattern_t *glass_grad = cairo_pattern_create_linear(18.0, 10.5, 42.0, 28.0);
+    cairo_pattern_add_color_stop_rgba(glass_grad, 0.0, 0.62, 0.86, 0.98, 0.88);
+    cairo_pattern_add_color_stop_rgba(glass_grad, 0.6, 0.42, 0.70, 0.88, 0.82);
+    cairo_pattern_add_color_stop_rgba(glass_grad, 1.0, 0.30, 0.54, 0.74, 0.85);
+    cairo_set_source(cr, glass_grad);
+    cairo_move_to(cr, 19.0, 26.5);
+    cairo_line_to(cr, 19.8, 10.8);
+    cairo_line_to(cr, 41.2, 10.8);
+    cairo_line_to(cr, 43.8, 18.5);
+    cairo_line_to(cr, 42.8, 26.5);
+    cairo_close_path(cr);
+    cairo_fill_preserve(cr);
+    cairo_pattern_destroy(glass_grad);
+
+    // Dark rubber window gasket border
+    cairo_set_source_rgb(cr, 0.14, 0.16, 0.20);
+    cairo_set_line_width(cr, 1.3);
+    cairo_stroke_preserve(cr);
+
+    // Clip interior details to window pane
+    cairo_save(cr);
+    cairo_clip(cr);
+
+    // Driver seat backrest & tilted steering wheel inside cab
+    cairo_set_source_rgb(cr, 0.16, 0.18, 0.22);
+    cairo_rectangle(cr, 20.5, 18.0, 4.2, 9.0);
+    cairo_fill(cr);
+    cairo_set_line_width(cr, 1.5);
+    cairo_move_to(cr, 38.5, 27.0);
+    cairo_line_to(cr, 35.8, 20.2);
+    cairo_stroke(cr);
+    cairo_set_line_width(cr, 1.8);
+    cairo_move_to(cr, 33.5, 21.0);
+    cairo_line_to(cr, 38.0, 19.2);
+    cairo_stroke(cr);
+
+    // Operator in winter coat & red bobble hat holding steering wheel
+    cairo_set_source_rgb(cr, 0.16, 0.24, 0.36); // winter parka
+    cairo_arc(cr, 27.5, 25.5, 5.2, M_PI, 2.0 * M_PI);
+    cairo_fill(cr);
+    cairo_set_source_rgb(cr, 0.22, 0.28, 0.38); // extended arm
+    cairo_set_line_width(cr, 2.6);
+    cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+    cairo_move_to(cr, 28.5, 23.0);
+    cairo_line_to(cr, 34.5, 20.8);
+    cairo_stroke(cr);
+    cairo_set_line_cap(cr, CAIRO_LINE_CAP_BUTT);
+
+    cairo_set_source_rgb(cr, 0.92, 0.76, 0.64); // face
+    cairo_arc(cr, 28.2, 18.0, 3.3, 0, 2.0 * M_PI);
+    cairo_fill(cr);
+    cairo_set_source_rgb(cr, 0.88, 0.16, 0.14); // cozy red winter beanie
+    cairo_arc(cr, 28.0, 17.2, 3.6, M_PI - 0.15, 2.0 * M_PI + 0.15);
+    cairo_fill(cr);
+    cairo_set_source_rgb(cr, 1.0, 1.0, 1.0); // white cuff & pom-pom
+    cairo_rectangle(cr, 24.4, 16.3, 7.2, 1.3);
+    cairo_fill(cr);
+    cairo_arc(cr, 27.6, 13.3, 1.5, 0, 2.0 * M_PI);
+    cairo_fill(cr);
+
+    // Crisp diagonal glass glare streaks
+    cairo_set_source_rgba(cr, 1.0, 1.0, 1.0, 0.42);
+    cairo_move_to(cr, 24.0, 26.5);
+    cairo_line_to(cr, 33.5, 10.8);
+    cairo_line_to(cr, 36.2, 10.8);
+    cairo_line_to(cr, 26.7, 26.5);
+    cairo_close_path(cr);
+    cairo_fill(cr);
+
+    cairo_restore(cr);
+
+    // Center cab B-pillar
+    cairo_set_source_rgb(cr, 0.16, 0.17, 0.21);
+    cairo_rectangle(cr, 30.2, 10.8, 1.6, 15.8);
+    cairo_fill(cr);
+
+    // Side wing mirror on stalk
+    cairo_set_source_rgb(cr, 0.14, 0.15, 0.18);
+    cairo_set_line_width(cr, 1.1);
+    cairo_move_to(cr, 42.5, 14.0);
+    cairo_line_to(cr, 46.5, 14.0);
+    cairo_stroke(cr);
+    cairo_rectangle(cr, 45.8, 13.5, 2.0, 4.2);
+    cairo_fill(cr);
+
+    // Cab roof visor cap + snow accumulation resting on cab roof
+    cairo_set_source_rgb(cr, 0.88, 0.91, 0.95);
+    cairo_move_to(cr, 13.0, 9.0);
+    cairo_line_to(cr, 15.0, 6.2);
+    cairo_line_to(cr, 45.5, 6.2);
+    cairo_line_to(cr, 47.0, 9.0);
+    cairo_close_path(cr);
+    cairo_fill(cr);
+
+    // Fresh fluffy snow crest sitting on roof
+    cairo_set_source_rgba(cr, 0.99, 0.995, 1.0, 0.96);
+    cairo_move_to(cr, 14.2, 6.5);
+    cairo_curve_to(cr, 20.0, 3.5, 36.0, 3.8, 45.2, 6.5);
+    cairo_close_path(cr);
+    cairo_fill(cr);
+
+    // Roof worklight pod & rear red taillight
+    cairo_set_source_rgb(cr, 0.16, 0.17, 0.20);
+    cairo_rectangle(cr, 44.2, 7.6, 3.0, 2.6);
+    cairo_fill(cr);
+    cairo_set_source_rgba(cr, 1.0, 0.96, 0.65, 0.95);
+    cairo_arc(cr, 46.9, 8.9, 1.2, 0, 2.0 * M_PI);
+    cairo_fill(cr);
+
+    cairo_set_source_rgb(cr, 0.90, 0.12, 0.10);
+    cairo_rectangle(cr, 12.6, 27.5, 2.2, 4.2);
+    cairo_fill(cr);
+
+    // 7. Dual-Element Rotating Amber Strobe Beacon on Roof
+    double strobe = (sin((double)beacon_phase * 15.0) + 1.0) * 0.5;
+    // Pedestal
+    cairo_set_source_rgb(cr, 0.15, 0.16, 0.18);
+    cairo_rectangle(cr, 26.5, 4.2, 6.0, 2.0);
+    cairo_fill(cr);
+    // Volumetric halo glow
+    cairo_pattern_t *beacon_glow = cairo_pattern_create_radial(29.5, 2.6, 1.0, 29.5, 2.6, 12.5);
+    cairo_pattern_add_color_stop_rgba(beacon_glow, 0.0, 1.0, 0.85, 0.15, 0.65 * strobe);
+    cairo_pattern_add_color_stop_rgba(beacon_glow, 0.5, 1.0, 0.65, 0.05, 0.22 * strobe);
+    cairo_pattern_add_color_stop_rgba(beacon_glow, 1.0, 1.0, 0.60, 0.0, 0.0);
+    cairo_set_source(cr, beacon_glow);
+    cairo_arc(cr, 29.5, 2.6, 12.5, 0, 2.0 * M_PI);
+    cairo_fill(cr);
+    cairo_pattern_destroy(beacon_glow);
+    // Amber glass dome & inner flash core
+    cairo_set_source_rgba(cr, 1.0, 0.68, 0.04, 0.72 + 0.28 * strobe);
+    cairo_arc(cr, 29.5, 4.0, 3.0, M_PI, 2.0 * M_PI);
+    cairo_line_to(cr, 32.5, 4.4);
+    cairo_line_to(cr, 26.5, 4.4);
+    cairo_close_path(cr);
+    cairo_fill(cr);
+    cairo_set_source_rgba(cr, 1.0, 0.98, 0.78, 0.45 + 0.55 * strobe);
+    cairo_arc(cr, 29.5 + sin((double)beacon_phase * 15.0) * 1.1, 2.5, 1.2, 0, 2.0 * M_PI);
+    cairo_fill(cr);
+
+    // 8. Rear Wheel Fender / Mudguard + Rubber Mudflap (hugged over rear tire)
+    cairo_set_source_rgb(cr, 0.13, 0.14, 0.17);
+    cairo_set_line_width(cr, 4.0);
+    cairo_arc(cr, 24.0, 35.0, 16.5, M_PI * 0.92, M_PI * 1.66);
+    cairo_stroke(cr);
+    cairo_set_source_rgb(cr, 0.34, 0.36, 0.42);
+    cairo_set_line_width(cr, 1.0);
+    cairo_arc(cr, 24.0, 35.0, 18.0, M_PI * 0.94, M_PI * 1.65);
+    cairo_stroke(cr);
+    // Vertical rubber mudflap behind rear tire
+    cairo_set_source_rgb(cr, 0.10, 0.11, 0.13);
+    cairo_rectangle(cr, 6.2, 36.5, 2.8, 9.5);
+    cairo_fill(cr);
+
+    // 9. Heavy-Duty Concave Curved Snowplow Blade (Municipal Orange + Hazard Stripes + Snow Wave)
+    // Blade mounting whip marker pole & glowing tip
+    cairo_set_source_rgb(cr, 0.95, 0.45, 0.08);
+    cairo_set_line_width(cr, 1.4);
+    cairo_move_to(cr, 93.5, 22.0);
+    cairo_line_to(cr, 94.5, 12.0);
+    cairo_stroke(cr);
+    cairo_set_source_rgba(cr, 1.0, 0.72, 0.12, 0.95);
+    cairo_arc(cr, 94.5, 11.5, 1.8, 0, 2.0 * M_PI);
+    cairo_fill(cr);
+
+    // Define concave C-shaped curved moldboard path
+    cairo_pattern_t *blade_grad = cairo_pattern_create_linear(86.0, 20.0, 102.0, 48.0);
+    cairo_pattern_add_color_stop_rgb(blade_grad, 0.0, 1.00, 0.56, 0.12);
+    cairo_pattern_add_color_stop_rgb(blade_grad, 0.55, 0.95, 0.36, 0.08);
+    cairo_pattern_add_color_stop_rgb(blade_grad, 1.0, 0.68, 0.20, 0.04);
+
+    cairo_new_sub_path(cr);
+    cairo_move_to(cr, 91.5, 21.5);
+    cairo_curve_to(cr, 96.5, 20.5, 97.5, 22.5, 96.2, 24.5);
+    // Concave front scoop curve
+    cairo_curve_to(cr, 91.5, 31.5, 94.0, 41.5, 103.5, 45.8);
+    cairo_line_to(cr, 103.2, 49.0);
+    cairo_line_to(cr, 88.2, 49.0);
+    cairo_curve_to(cr, 84.8, 41.0, 85.8, 28.0, 91.5, 21.5);
+    cairo_close_path(cr);
+
+    cairo_set_source(cr, blade_grad);
+    cairo_fill_preserve(cr);
+    cairo_pattern_destroy(blade_grad);
+
+    // Black & yellow diagonal hazard warning stripes along upper blade edge
+    cairo_save(cr);
+    cairo_clip_preserve(cr);
+    cairo_set_source_rgb(cr, 0.98, 0.84, 0.10);
+    cairo_rectangle(cr, 84.0, 20.0, 14.0, 7.5);
+    cairo_fill(cr);
+    cairo_set_source_rgb(cr, 0.12, 0.12, 0.14);
+    for (int sx = 82; sx <= 98; sx += 5) {
+        cairo_move_to(cr, (double)sx, 20.0);
+        cairo_line_to(cr, (double)sx + 2.5, 20.0);
+        cairo_line_to(cr, (double)sx - 1.5, 27.5);
+        cairo_line_to(cr, (double)sx - 4.0, 27.5);
+        cairo_close_path(cr);
+        cairo_fill(cr);
     }
-    cairo_arc(cr, 60, 44, 2, 0, 2.0 * M_PI);
+    cairo_restore(cr);
+
+    // Moldboard border stroke
+    cairo_set_source_rgb(cr, 0.34, 0.14, 0.04);
+    cairo_set_line_width(cr, 1.1);
+    cairo_stroke(cr);
+
+    // Reinforced bolted steel bottom scraper edge
+    cairo_set_source_rgb(cr, 0.24, 0.28, 0.34);
+    cairo_rectangle(cr, 88.0, 46.4, 15.6, 2.8);
     cairo_fill(cr);
+    cairo_set_source_rgb(cr, 0.72, 0.78, 0.85);
+    for (int r = 0; r < 4; r++) {
+        cairo_arc(cr, 90.2 + r * 3.8, 47.8, 0.65, 0, 2.0 * M_PI);
+        cairo_fill(cr);
+    }
+
+    // Fresh curling snow wave gathered inside the concave blade scoop
+    cairo_pattern_t *curl_snow = cairo_pattern_create_linear(94.0, 28.0, 106.0, 49.0);
+    cairo_pattern_add_color_stop_rgba(curl_snow, 0.0, 1.0, 1.0, 1.0, 0.96);
+    cairo_pattern_add_color_stop_rgba(curl_snow, 0.7, 0.90, 0.95, 1.0, 0.94);
+    cairo_pattern_add_color_stop_rgba(curl_snow, 1.0, 0.78, 0.88, 0.98, 0.90);
+    cairo_set_source(cr, curl_snow);
+    cairo_move_to(cr, 94.5, 31.0);
+    cairo_curve_to(cr, 99.5, 29.0, 102.0, 35.0, 105.5, 42.5);
+    cairo_curve_to(cr, 107.0, 45.8, 106.5, 49.2, 103.0, 49.2);
+    cairo_line_to(cr, 96.5, 49.2);
+    cairo_curve_to(cr, 94.0, 43.0, 92.8, 35.0, 94.5, 31.0);
+    cairo_close_path(cr);
+    cairo_fill_preserve(cr);
+    cairo_pattern_destroy(curl_snow);
+    cairo_set_source_rgba(cr, 0.75, 0.86, 0.98, 0.65);
+    cairo_set_line_width(cr, 0.9);
+    cairo_stroke(cr);
+
+    cairo_restore(cr); // End bobbing chassis transform
+
+    // 10. Grounded Rear & Front Tractor Wheels with Rotating Treads
+    draw_tractor_wheel(cr, 24.0, 35.0, 15.0, 8.4, 3.1, 14, (double)wheel_rot);
+    draw_tractor_wheel(cr, 66.0, 40.0, 10.0, 5.4, 2.2, 10, (double)wheel_rot * 1.5);
 
     cairo_restore(cr);
 }
@@ -845,13 +1221,19 @@ static void winter_render(SeasonInstance *inst, cairo_t *cr) {
         draw_tractor_body(cr, st->tractor_x, st->tractor_y, st->tractor_dir, st->wheel_rot, st->beacon_phase);
     }
 
-    // --- Pass 3.1: Exhaust Smoke Puffs ---
+    // --- Pass 3.1: Exhaust Smoke Puffs (soft gradient puffs) ---
     for (int i = 0; i < MAX_SMOKE_PARTICLES; i++) {
         if (st->smoke[i].active) {
             SmokeParticle *sm = &st->smoke[i];
-            cairo_set_source_rgba(cr, 0.85, 0.88, 0.92, (double)sm->alpha);
-            cairo_arc(cr, (double)sm->x, (double)sm->y, (double)sm->radius, 0, 2.0 * M_PI);
+            double r = (double)sm->radius * 1.35;
+            cairo_pattern_t *puff = cairo_pattern_create_radial((double)sm->x, (double)sm->y, r * 0.1, (double)sm->x, (double)sm->y, r);
+            cairo_pattern_add_color_stop_rgba(puff, 0.0, 0.88, 0.90, 0.94, (double)sm->alpha * 0.9);
+            cairo_pattern_add_color_stop_rgba(puff, 0.55, 0.80, 0.84, 0.90, (double)sm->alpha * 0.45);
+            cairo_pattern_add_color_stop_rgba(puff, 1.0, 0.78, 0.82, 0.88, 0.0);
+            cairo_set_source(cr, puff);
+            cairo_arc(cr, (double)sm->x, (double)sm->y, r, 0, 2.0 * M_PI);
             cairo_fill(cr);
+            cairo_pattern_destroy(puff);
         }
     }
 

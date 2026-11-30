@@ -38,4 +38,7 @@ extern const SeasonOps g_autumn_ops;
 
 const SeasonOps* season_get_ops(const char *name);
 
+// Shared textured wind gust / vortex renderer used by spring & autumn sweeps
+void season_render_wind_gust(cairo_t *cr, float sweep_x, float bar_y, float phase, float dir, bool is_spring);
+
 #endif // SSWI_SEASON_H
