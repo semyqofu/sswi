@@ -57,13 +57,22 @@ static void handle_client_command(int client_fd, const char *cmd) {
     } else if (strncmp(cmd, "SNOWMAN", 7) == 0) {
         layer_manager_trigger_action("snowman");
         g_snprintf(response, sizeof(response), "OK: Snowman summoned on the bar\n");
+    } else if (strncmp(cmd, "TREE", 4) == 0) {
+        layer_manager_trigger_action("tree");
+        g_snprintf(response, sizeof(response), "OK: Decorated Christmas tree with gifts planted on the bar\n");
     } else if (strncmp(cmd, "STATUS", 6) == 0) {
-        const char *autumn_mode = g_config.autumn_rain
-            ? (g_config.autumn_leaves ? "rain+leaves" : "rain-only")
-            : "leaves-only";
+        char season_disp[64];
+        if (strcmp(g_config.season, "autumn") == 0) {
+            const char *autumn_mode = g_config.autumn_rain
+                ? (g_config.autumn_leaves ? "rain+leaves" : "rain-only")
+                : "leaves-only";
+            g_snprintf(season_disp, sizeof(season_disp), "%s (%s)", g_config.season, autumn_mode);
+        } else {
+            g_strlcpy(season_disp, g_config.season, sizeof(season_disp));
+        }
         g_snprintf(response, sizeof(response),
-            "Season: %s (%s) | Enabled: %s | Density: %d (%d flakes) | Wind: %.2f | Bar: %dpx (+%.1fpx) | Fountain: level %d | Accumulation: %s | Bed: %s\n",
-            g_config.season, autumn_mode, g_config.enabled ? "yes" : "no",
+            "Season: %s | Enabled: %s | Density: %d (%d flakes) | Wind: %.2f | Bar: %dpx (+%.1fpx) | Fountain: level %d | Accumulation: %s | Bed: %s\n",
+            season_disp, g_config.enabled ? "yes" : "no",
             g_config.density, g_config.max_flakes,
             g_config.wind, g_config.panel_height, g_config.panel_offset_y,
             g_config.fountain_height,

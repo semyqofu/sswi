@@ -19,6 +19,7 @@ static void print_usage(const char *prog) {
     printf("  -t, --tractor        🚜 Call snowplow tractor (or wind sweep/gust for spring & autumn)\n");
     printf("  --sweep, --gust      💨 Sweep leaves/petals from the panel with a wind vortex\n");
     printf("  --snowman            ⛄ Spawn a cute snowman on the navigation bar\n");
+    printf("  --tree               🎄 Plant a decorated Christmas tree with gifts on the bar\n");
     printf("  --toggle             ❄️ Toggle precipitation/season effects on/off\n");
     printf("  --enable             Turn season effects on\n");
     printf("  --disable            Pause season effects (0.0%% CPU usage)\n");
@@ -112,6 +113,15 @@ int main(int argc, char **argv) {
         }
         if (strcmp(arg, "--snowman") == 0) {
             if (ipc_send_command("SNOWMAN", resp, sizeof(resp))) {
+                printf("%s", resp);
+                return 0;
+            } else {
+                fprintf(stderr, "Error: SSWI daemon is not running.\n");
+                return 1;
+            }
+        }
+        if (strcmp(arg, "--tree") == 0) {
+            if (ipc_send_command("TREE", resp, sizeof(resp))) {
                 printf("%s", resp);
                 return 0;
             } else {

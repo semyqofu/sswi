@@ -7,6 +7,7 @@
 #define MAX_SPRAY_PARTICLES 450
 #define MAX_SMOKE_PARTICLES 40
 #define MAX_SNOWMEN 16
+#define MAX_TREES 8
 
 typedef struct {
     float x;
@@ -63,7 +64,20 @@ typedef struct {
     float scarf_r;
     float scarf_g;
     float scarf_b;
+    float build_progress;  // 0.0 -> 1.0 animated stacking & dressing on spawn
 } Snowman;
+
+typedef struct {
+    bool active;
+    float x;
+    float y;
+    float scale;
+    float wobble;
+    float wobble_vel;
+    float grow_progress; // 0.0 -> 1.0 pop-in animation when planted
+    float light_phase;
+    uint32_t seed;
+} ChristmasTree;
 
 typedef struct {
     // Snowflakes pool
@@ -97,8 +111,10 @@ typedef struct {
     // Exhaust smoke particles
     SmokeParticle smoke[MAX_SMOKE_PARTICLES];
 
-    // Snowmen array
+    // Snowmen & Decorated Christmas Trees arrays
     Snowman snowmen[MAX_SNOWMEN];
+    ChristmasTree trees[MAX_TREES];
+    int tree_head;
 
     // Mouse pointer interaction state
     bool pointer_down;
@@ -116,6 +132,7 @@ typedef struct {
     float drag_vel_x;
     float drag_vel_y;
     float drag_snow_gathered;
+    float drag_roll_angle;
 
     // Global time tracker
     float elapsed_time;

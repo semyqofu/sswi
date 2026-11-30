@@ -31,6 +31,10 @@ static void on_spawn_snowman(GtkMenuItem *item, gpointer user_data) {
     layer_manager_trigger_action("snowman");
 }
 
+static void on_plant_tree(GtkMenuItem *item, gpointer user_data) {
+    layer_manager_trigger_action("tree");
+}
+
 static void on_clear_action(GtkMenuItem *item, gpointer user_data) {
     layer_manager_trigger_action("clear");
 }
@@ -250,7 +254,11 @@ void tray_rebuild_menu(void) {
         g_signal_connect(item_snowman, "activate", G_CALLBACK(on_spawn_snowman), NULL);
         gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_snowman);
 
-        GtkWidget *item_clear = gtk_menu_item_new_with_label("🧹 Счистить снег и снеговиков");
+        GtkWidget *item_tree = gtk_menu_item_new_with_label("🎄 Посадить наряженную ёлку с подарками");
+        g_signal_connect(item_tree, "activate", G_CALLBACK(on_plant_tree), NULL);
+        gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_tree);
+
+        GtkWidget *item_clear = gtk_menu_item_new_with_label("🧹 Счистить снег, снеговиков и ёлки");
         g_signal_connect(item_clear, "activate", G_CALLBACK(on_clear_action), NULL);
         gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_clear);
     } else if (is_spring) {
