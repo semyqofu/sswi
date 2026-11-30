@@ -41,4 +41,9 @@ const SeasonOps* season_get_ops(const char *name);
 // Shared textured wind gust / vortex renderer used by spring & autumn sweeps
 void season_render_wind_gust(cairo_t *cr, float sweep_x, float bar_y, float phase, float dir, bool is_spring);
 
+// Shared masked foliage-bed tile compositor used by spring & autumn
+void season_render_foliage_bed_tile(cairo_t *cr, const float *bar_heights, int bar_len,
+                                    cairo_surface_t *bed_tile, float bar_y, int width, float alpha,
+                                    double sh_r, double sh_g, double sh_b);
+
 #endif // SSWI_SEASON_H

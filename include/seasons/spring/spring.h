@@ -64,6 +64,7 @@ typedef struct {
     // Continuous petal bed / mound along the bar
     float *bar_petals;
     int bar_len;
+    cairo_surface_t *bed_tile;
 
     // Wind sweep wave (tractor analogue for spring)
     bool sweep_active;

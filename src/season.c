@@ -149,9 +149,10 @@ void season_render_wind_gust(cairo_t *cr, float sweep_x, float bar_y, float phas
     cairo_save(cr);
     cairo_translate(cr, -42.0, -24.0);
     cairo_scale(cr, 3.2, 0.65);
-    cairo_pattern_t *cloud1 = cairo_pattern_create_radial(0.0, 0.0, 4.0, 0.0, 0.0, 62.0);
-    cairo_pattern_add_color_stop_rgba(cloud1, 0.0, mist_r, mist_g, mist_b, 0.16);
-    cairo_pattern_add_color_stop_rgba(cloud1, 0.55, tint_r, tint_g, tint_b, 0.08);
+    cairo_pattern_t *cloud1 = cairo_pattern_create_radial(0.0, 0.0, 2.0, 0.0, 0.0, 62.0);
+    cairo_pattern_add_color_stop_rgba(cloud1, 0.0, mist_r, mist_g, mist_b, 0.12);
+    cairo_pattern_add_color_stop_rgba(cloud1, 0.45, tint_r, tint_g, tint_b, 0.06);
+    cairo_pattern_add_color_stop_rgba(cloud1, 0.78, tint_r, tint_g, tint_b, 0.015);
     cairo_pattern_add_color_stop_rgba(cloud1, 1.0, tint_r, tint_g, tint_b, 0.0);
     cairo_set_source(cr, cloud1);
     cairo_arc(cr, 0.0, 0.0, 62.0, 0.0, 2.0 * M_PI);
@@ -163,8 +164,9 @@ void season_render_wind_gust(cairo_t *cr, float sweep_x, float bar_y, float phas
     cairo_translate(cr, 24.0, -38.0 + sin(ph * 0.7) * 4.0);
     cairo_scale(cr, 2.1, 0.85);
     cairo_pattern_t *cloud2 = cairo_pattern_create_radial(0.0, 0.0, 2.0, 0.0, 0.0, 48.0);
-    cairo_pattern_add_color_stop_rgba(cloud2, 0.0, 1.0, 1.0, 1.0, 0.15);
-    cairo_pattern_add_color_stop_rgba(cloud2, 0.6, tint_r, tint_g, tint_b, 0.07);
+    cairo_pattern_add_color_stop_rgba(cloud2, 0.0, 1.0, 1.0, 1.0, 0.11);
+    cairo_pattern_add_color_stop_rgba(cloud2, 0.45, tint_r, tint_g, tint_b, 0.05);
+    cairo_pattern_add_color_stop_rgba(cloud2, 0.78, tint_r, tint_g, tint_b, 0.012);
     cairo_pattern_add_color_stop_rgba(cloud2, 1.0, tint_r, tint_g, tint_b, 0.0);
     cairo_set_source(cr, cloud2);
     cairo_arc(cr, 0.0, 0.0, 48.0, 0.0, 2.0 * M_PI);
@@ -289,6 +291,47 @@ void season_render_wind_gust(cairo_t *cr, float sweep_x, float bar_y, float phas
             cairo_restore(cr);
         }
     }
+
+    cairo_restore(cr);
+}
+
+void season_render_foliage_bed_tile(cairo_t *cr, const float *bar_heights, int bar_len,
+                                    cairo_surface_t *bed_tile, float bar_y, int width, float alpha,
+                                    double sh_r, double sh_g, double sh_b) {
+    if (!bar_heights || !bed_tile || width <= 0 || bar_len <= 0) return;
+
+    float max_h = 0.0f;
+    for (int x = 0; x < width && x < bar_len; x += 12) {
+        if (bar_heights[x] > max_h) max_h = bar_heights[x];
+    }
+    if (max_h <= 0.15f) return;
+
+    cairo_save(cr);
+
+    cairo_new_path(cr);
+    cairo_move_to(cr, 0.0, (double)(bar_y + 4.0f));
+    for (int x = 0; x <= width; x += 4) {
+        int idx = (x < bar_len) ? x : (bar_len - 1);
+        float h = (idx >= 0) ? bar_heights[idx] : 0.0f;
+        float top_y = (h <= 0.1f) ? (bar_y + 4.0f) : (bar_y - fminf(24.0f, h * 3.6f + 2.5f));
+        cairo_line_to(cr, (double)x, (double)top_y);
+    }
+    cairo_line_to(cr, (double)width, (double)(bar_y + 4.0f));
+    cairo_close_path(cr);
+    cairo_clip(cr);
+
+    cairo_pattern_t *sh = cairo_pattern_create_linear(0.0, (double)(bar_y - 2.0f), 0.0, (double)(bar_y + 4.0f));
+    cairo_pattern_add_color_stop_rgba(sh, 0.0, sh_r, sh_g, sh_b, 0.0);
+    cairo_pattern_add_color_stop_rgba(sh, 0.45, sh_r, sh_g, sh_b, (double)alpha * 0.24);
+    cairo_pattern_add_color_stop_rgba(sh, 1.0, sh_r, sh_g, sh_b, 0.0);
+    cairo_set_source(cr, sh);
+    cairo_rectangle(cr, 0.0, (double)(bar_y - 2.0f), (double)width, 6.0);
+    cairo_fill(cr);
+    cairo_pattern_destroy(sh);
+
+    cairo_set_source_surface(cr, bed_tile, 0.0, (double)(bar_y - 34.0f));
+    cairo_pattern_set_extend(cairo_get_source(cr), CAIRO_EXTEND_REPEAT);
+    cairo_paint_with_alpha(cr, (double)alpha);
 
     cairo_restore(cr);
 }

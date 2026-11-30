@@ -163,6 +163,130 @@ static void draw_leaf_veins(cairo_t *cr, float s, int shape_type, float r, float
     }
 }
 
+#define AUTUMN_BED_TILE_W 360
+#define AUTUMN_BED_TILE_H 40
+
+static void draw_tile_leaf_shape(cairo_t *cr, float s, int shape_type) {
+    if (shape_type == 0) draw_maple_leaf_path(cr, s);
+    else if (shape_type == 1) draw_oak_leaf_path(cr, s);
+    else draw_birch_leaf_path(cr, s);
+}
+
+static cairo_surface_t* create_autumn_bed_tile(void) {
+    cairo_surface_t *surf = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, AUTUMN_BED_TILE_W, AUTUMN_BED_TILE_H);
+    cairo_t *cr = cairo_create(surf);
+    cairo_set_antialias(cr, CAIRO_ANTIALIAS_GRAY);
+
+    // 1. Subtle lower humus/mulch cushion recessed behind leaves (fades softly before baseline)
+    cairo_pattern_t *base_grad = cairo_pattern_create_linear(0, 25.0, 0, 36.0);
+    cairo_pattern_add_color_stop_rgba(base_grad, 0.0, 0.44, 0.16, 0.05, 0.0);
+    cairo_pattern_add_color_stop_rgba(base_grad, 0.40, 0.40, 0.14, 0.05, 0.46);
+    cairo_pattern_add_color_stop_rgba(base_grad, 0.78, 0.24, 0.09, 0.03, 0.42);
+    cairo_pattern_add_color_stop_rgba(base_grad, 1.0, 0.14, 0.05, 0.02, 0.0);
+    cairo_set_source(cr, base_grad);
+    cairo_rectangle(cr, 0, 25.0, AUTUMN_BED_TILE_W, 11.0);
+    cairo_fill(cr);
+    cairo_pattern_destroy(base_grad);
+
+    // 2. Three dense overlapping layers of authentic miniature Maple, Oak & Birch leaves
+    uint32_t rng = 0x9E3779B9u;
+    int counts[3] = { 90, 115, 75 };
+
+    for (int layer = 0; layer < 3; layer++) {
+        for (int i = 0; i < counts[layer]; i++) {
+            float lx = ((float)i + sswi_det_randf(&rng, 0.1f, 0.9f)) * ((float)AUTUMN_BED_TILE_W / (float)counts[layer]);
+            float ly;
+            float sz;
+            float sy;
+            if (layer == 0) {
+                ly = sswi_det_randf(&rng, 22.0f, 33.5f);
+                sz = sswi_det_randf(&rng, 7.0f, 10.5f);
+                sy = sswi_det_randf(&rng, 0.42f, 0.62f);
+            } else if (layer == 1) {
+                ly = sswi_det_randf(&rng, 23.5f, 34.0f);
+                sz = sswi_det_randf(&rng, 6.0f, 9.8f);
+                sy = sswi_det_randf(&rng, 0.38f, 0.58f);
+            } else {
+                ly = sswi_det_randf(&rng, 24.5f, 34.2f);
+                sz = sswi_det_randf(&rng, 5.5f, 8.8f);
+                sy = sswi_det_randf(&rng, 0.36f, 0.56f);
+            }
+
+            // Mostly horizontal organic tilt along the dock ridge
+            float ang = sswi_det_randf(&rng, -0.58f, 0.58f);
+            if (sswi_det_randf(&rng, 0.0f, 1.0f) < 0.35f) ang += (float)M_PI;
+
+            float sr = sswi_det_randf(&rng, 0.0f, 1.0f);
+            int stype = (sr < 0.58f) ? 0 : (sr < 0.84f ? 1 : 2);
+
+            float cr_col, cg_col, cb_col;
+            float cr_roll = sswi_det_randf(&rng, 0.0f, 1.0f);
+            float shade = (layer == 0) ? 0.68f : ((layer == 1) ? 0.88f : 1.04f);
+            if (cr_roll < 0.34f) {
+                cr_col = 0.86f * shade; cg_col = 0.18f * shade; cb_col = 0.10f * shade; // Maple Crimson
+            } else if (cr_roll < 0.68f) {
+                cr_col = 0.96f * shade; cg_col = 0.45f * shade; cb_col = 0.09f * shade; // Burnt Amber
+            } else if (cr_roll < 0.90f) {
+                cr_col = 0.96f * shade; cg_col = 0.74f * shade; cb_col = 0.14f * shade; // Golden Maple
+            } else {
+                cr_col = 0.66f * shade; cg_col = 0.28f * shade; cb_col = 0.12f * shade; // Russet Brown
+            }
+            if (cr_col > 1.0f) cr_col = 1.0f;
+            if (cg_col > 1.0f) cg_col = 1.0f;
+
+            // Wrap draw across seamless horizontal boundaries
+            int wrap_offsets[3] = { 0, -AUTUMN_BED_TILE_W, AUTUMN_BED_TILE_W };
+            for (int w = 0; w < 3; w++) {
+                float wx = lx + (float)wrap_offsets[w];
+                if (wx < -18.0f || wx > AUTUMN_BED_TILE_W + 18.0f) continue;
+
+                // Subtle contact shadow beneath each leaf for 3D overlap separation
+                cairo_save(cr);
+                cairo_translate(cr, wx + 0.3f, ly + 1.1f);
+                cairo_rotate(cr, ang);
+                cairo_scale(cr, 1.02f, sy);
+                draw_tile_leaf_shape(cr, sz, stype);
+                cairo_set_source_rgba(cr, 0.10, 0.04, 0.02, 0.34);
+                cairo_fill(cr);
+                cairo_restore(cr);
+
+                // Textured leaf body with tip-to-base warm gradient
+                cairo_save(cr);
+                cairo_translate(cr, wx, ly);
+                cairo_rotate(cr, ang);
+                cairo_scale(cr, 1.0f, sy);
+                draw_tile_leaf_shape(cr, sz, stype);
+
+                cairo_pattern_t *lg = cairo_pattern_create_linear(0, -sz, 0, sz * 0.6f);
+                cairo_pattern_add_color_stop_rgba(lg, 0.0, fminf(1.0f, cr_col * 1.12f), fminf(1.0f, cg_col * 1.14f), fminf(1.0f, cb_col * 1.08f), 0.96);
+                cairo_pattern_add_color_stop_rgba(lg, 1.0, cr_col * 0.72f, cg_col * 0.68f, cb_col * 0.62f, 0.96);
+                cairo_set_source(cr, lg);
+                cairo_fill_preserve(cr);
+                cairo_pattern_destroy(lg);
+
+                // Crisp subtle dark leaf rim so individual leaves stay readable
+                cairo_set_source_rgba(cr, cr_col * 0.35f, cg_col * 0.26f, cb_col * 0.22f, 0.55);
+                cairo_set_line_width(cr, 0.75);
+                cairo_stroke(cr);
+
+                // Delicate center vein on mid & front leaves
+                if (layer >= 1) {
+                    cairo_set_source_rgba(cr, cr_col * 0.42f, cg_col * 0.32f, cb_col * 0.26f, 0.45);
+                    cairo_set_line_width(cr, 0.65);
+                    cairo_move_to(cr, 0, sz * 0.45f);
+                    cairo_line_to(cr, 0, -sz * 0.85f);
+                    cairo_stroke(cr);
+                }
+
+                cairo_restore(cr);
+            }
+        }
+    }
+
+    cairo_destroy(cr);
+    return surf;
+}
+
 static SeasonInstance* autumn_create(int width, int height, float bar_y, int bar_h) {
     SeasonInstance *inst = (SeasonInstance*)calloc(1, sizeof(SeasonInstance));
     AutumnState *st = (AutumnState*)calloc(1, sizeof(AutumnState));
@@ -174,11 +298,13 @@ static SeasonInstance* autumn_create(int width, int height, float bar_y, int bar
     inst->target_bar_y = bar_y;
     inst->bar_h = bar_h;
 
+    st->bed_tile = create_autumn_bed_tile();
+
     st->bar_len = width > 0 ? width : 1920;
     st->bar_leaves = (float*)calloc(st->bar_len, sizeof(float));
     for (int x = 0; x < st->bar_len; x++) {
-        float wave = sinf((float)x * 0.022f) * 1.8f + cosf((float)x * 0.055f) * 1.0f + 4.0f;
-        st->bar_leaves[x] = fmaxf(2.0f, wave);
+        float wave = sinf((float)x * 0.022f) * 1.4f + cosf((float)x * 0.055f) * 0.8f + 5.2f;
+        st->bar_leaves[x] = fmaxf(3.2f, wave);
     }
 
     int count = 95;
@@ -447,35 +573,8 @@ static void autumn_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
 }
 
 static void render_autumn_bed(cairo_t *cr, AutumnState *st, float bar_y, int width, float alpha) {
-    if (!st || !st->bar_leaves || width <= 0) return;
-
-    // Contact shadow
-    cairo_save(cr);
-    cairo_set_source_rgba(cr, 0.0f, 0.0f, 0.0f, alpha * 0.18f);
-    cairo_rectangle(cr, 0, bar_y + 0.5f, width, 2.5f);
-    cairo_fill(cr);
-    cairo_restore(cr);
-
-    // Continuous leaf mulch bed contour
-    cairo_save(cr);
-    cairo_new_path(cr);
-    cairo_move_to(cr, 0, bar_y + 2.5f);
-    for (int x = 0; x <= width; x += 4) {
-        float h = (x < st->bar_len) ? st->bar_leaves[x] : 3.0f;
-        cairo_line_to(cr, (float)x, bar_y - h);
-    }
-    cairo_line_to(cr, (float)width, bar_y + 2.5f);
-    cairo_close_path(cr);
-
-    cairo_pattern_t *pat = cairo_pattern_create_linear(0, bar_y - 9.0f, 0, bar_y + 2.5f);
-    cairo_pattern_add_color_stop_rgba(pat, 0.0, 0.98f, 0.72f, 0.16f, alpha * 0.90f);
-    cairo_pattern_add_color_stop_rgba(pat, 0.5, 0.92f, 0.44f, 0.10f, alpha * 0.88f);
-    cairo_pattern_add_color_stop_rgba(pat, 1.0, 0.60f, 0.22f, 0.08f, alpha * 0.85f);
-    cairo_set_source(cr, pat);
-    cairo_fill(cr);
-    cairo_pattern_destroy(pat);
-
-    cairo_restore(cr);
+    if (!st) return;
+    season_render_foliage_bed_tile(cr, st->bar_leaves, st->bar_len, st->bed_tile, bar_y, width, alpha, 0.06, 0.02, 0.01);
 }
 
 static void render_falling_leaf(cairo_t *cr, float x, float y, float s, float angle, float sway_phase, int shape_type, float r, float g, float b, float a) {
@@ -673,6 +772,10 @@ static void autumn_destroy(SeasonInstance *inst) {
     if (!inst) return;
     if (inst->priv) {
         AutumnState *st = (AutumnState*)inst->priv;
+        if (st->bed_tile) {
+            cairo_surface_destroy(st->bed_tile);
+            st->bed_tile = NULL;
+        }
         if (st->bar_leaves) {
             free(st->bar_leaves);
             st->bar_leaves = NULL;

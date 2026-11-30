@@ -69,6 +69,107 @@ static void draw_sakura_petal_path(cairo_t *cr, float s) {
     cairo_close_path(cr);
 }
 
+#define SPRING_BED_TILE_W 360
+#define SPRING_BED_TILE_H 40
+
+static cairo_surface_t* create_spring_bed_tile(void) {
+    cairo_surface_t *surf = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, SPRING_BED_TILE_W, SPRING_BED_TILE_H);
+    cairo_t *cr = cairo_create(surf);
+    cairo_set_antialias(cr, CAIRO_ANTIALIAS_GRAY);
+
+    // 1. Soft rose-petal under-cushion recessed behind petals (fades softly before baseline)
+    cairo_pattern_t *base_grad = cairo_pattern_create_linear(0, 25.0, 0, 36.0);
+    cairo_pattern_add_color_stop_rgba(base_grad, 0.0, 0.86, 0.50, 0.64, 0.0);
+    cairo_pattern_add_color_stop_rgba(base_grad, 0.42, 0.82, 0.44, 0.58, 0.42);
+    cairo_pattern_add_color_stop_rgba(base_grad, 0.78, 0.60, 0.26, 0.40, 0.36);
+    cairo_pattern_add_color_stop_rgba(base_grad, 1.0, 0.45, 0.18, 0.30, 0.0);
+    cairo_set_source(cr, base_grad);
+    cairo_rectangle(cr, 0, 25.0, SPRING_BED_TILE_W, 11.0);
+    cairo_fill(cr);
+    cairo_pattern_destroy(base_grad);
+
+    // 2. Three overlapping layers of crisp notched miniature Sakura petals
+    uint32_t rng = 0x5A7B9C31u;
+    int counts[3] = { 95, 120, 85 };
+
+    for (int layer = 0; layer < 3; layer++) {
+        for (int i = 0; i < counts[layer]; i++) {
+            float px = ((float)i + sswi_det_randf(&rng, 0.1f, 0.9f)) * ((float)SPRING_BED_TILE_W / (float)counts[layer]);
+            float py;
+            float sz;
+            float sy;
+            if (layer == 0) {
+                py = sswi_det_randf(&rng, 22.5f, 33.5f);
+                sz = sswi_det_randf(&rng, 5.8f, 8.8f);
+                sy = sswi_det_randf(&rng, 0.42f, 0.62f);
+            } else if (layer == 1) {
+                py = sswi_det_randf(&rng, 24.0f, 34.0f);
+                sz = sswi_det_randf(&rng, 5.2f, 8.2f);
+                sy = sswi_det_randf(&rng, 0.40f, 0.58f);
+            } else {
+                py = sswi_det_randf(&rng, 25.0f, 34.2f);
+                sz = sswi_det_randf(&rng, 4.6f, 7.6f);
+                sy = sswi_det_randf(&rng, 0.38f, 0.56f);
+            }
+
+            float ang = (float)(M_PI * 0.5) + sswi_det_randf(&rng, -0.55f, 0.55f);
+            if (sswi_det_randf(&rng, 0.0f, 1.0f) < 0.5f) ang += (float)M_PI;
+
+            float shade = (layer == 0) ? 0.78f : ((layer == 1) ? 0.94f : 1.05f);
+            float croll = sswi_det_randf(&rng, 0.0f, 1.0f);
+            float r_col, g_col, b_col;
+            if (croll < 0.50f) {
+                r_col = 1.0f * shade; g_col = 0.72f * shade; b_col = 0.83f * shade;
+            } else if (croll < 0.82f) {
+                r_col = 0.96f * shade; g_col = 0.56f * shade; b_col = 0.72f * shade;
+            } else {
+                r_col = 1.0f * shade; g_col = 0.86f * shade; b_col = 0.92f * shade;
+            }
+            if (r_col > 1.0f) r_col = 1.0f;
+            if (g_col > 1.0f) g_col = 1.0f;
+            if (b_col > 1.0f) b_col = 1.0f;
+
+            int wrap_offsets[3] = { 0, -SPRING_BED_TILE_W, SPRING_BED_TILE_W };
+            for (int w = 0; w < 3; w++) {
+                float wx = px + (float)wrap_offsets[w];
+                if (wx < -14.0f || wx > SPRING_BED_TILE_W + 14.0f) continue;
+
+                // Soft rose shadow under petal
+                cairo_save(cr);
+                cairo_translate(cr, wx + 0.2f, py + 1.0f);
+                cairo_rotate(cr, ang);
+                cairo_scale(cr, 1.0f, sy);
+                draw_sakura_petal_path(cr, sz);
+                cairo_set_source_rgba(cr, 0.26, 0.08, 0.16, 0.28);
+                cairo_fill(cr);
+                cairo_restore(cr);
+
+                // Petal body with soft inner gradient
+                cairo_save(cr);
+                cairo_translate(cr, wx, py);
+                cairo_rotate(cr, ang);
+                cairo_scale(cr, 1.0f, sy);
+                draw_sakura_petal_path(cr, sz);
+
+                cairo_pattern_t *pg = cairo_pattern_create_linear(0, -sz * 0.7f, 0, sz * 0.6f);
+                cairo_pattern_add_color_stop_rgba(pg, 0.0, fminf(1.0f, r_col * 1.06f), fminf(1.0f, g_col * 1.12f), fminf(1.0f, b_col * 1.08f), 0.95);
+                cairo_pattern_add_color_stop_rgba(pg, 1.0, r_col * 0.85f, g_col * 0.72f, b_col * 0.78f, 0.95);
+                cairo_set_source(cr, pg);
+                cairo_fill_preserve(cr);
+                cairo_pattern_destroy(pg);
+
+                cairo_set_source_rgba(cr, 0.70, 0.30, 0.45, 0.38);
+                cairo_set_line_width(cr, 0.65);
+                cairo_stroke(cr);
+                cairo_restore(cr);
+            }
+        }
+    }
+
+    cairo_destroy(cr);
+    return surf;
+}
+
 static SeasonInstance* spring_create(int width, int height, float bar_y, int bar_h) {
     SeasonInstance *inst = (SeasonInstance*)calloc(1, sizeof(SeasonInstance));
     SpringState *st = (SpringState*)calloc(1, sizeof(SpringState));
@@ -80,11 +181,13 @@ static SeasonInstance* spring_create(int width, int height, float bar_y, int bar
     inst->target_bar_y = bar_y;
     inst->bar_h = bar_h;
 
+    st->bed_tile = create_spring_bed_tile();
+
     st->bar_len = width > 0 ? width : 1920;
     st->bar_petals = (float*)calloc(st->bar_len, sizeof(float));
     for (int x = 0; x < st->bar_len; x++) {
-        float wave = sinf((float)x * 0.025f) * 1.5f + cosf((float)x * 0.062f) * 0.8f + 3.8f;
-        st->bar_petals[x] = fmaxf(1.8f, wave);
+        float wave = sinf((float)x * 0.025f) * 1.4f + cosf((float)x * 0.062f) * 0.8f + 5.0f;
+        st->bar_petals[x] = fmaxf(3.0f, wave);
     }
 
     int count = 110;
@@ -341,35 +444,8 @@ static void spring_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
 }
 
 static void render_spring_bed(cairo_t *cr, SpringState *st, float bar_y, int width, float alpha) {
-    if (!st || !st->bar_petals || width <= 0) return;
-
-    // Contact shadow
-    cairo_save(cr);
-    cairo_set_source_rgba(cr, 0.0f, 0.0f, 0.0f, alpha * 0.16f);
-    cairo_rectangle(cr, 0, bar_y + 0.5f, width, 2.5f);
-    cairo_fill(cr);
-    cairo_restore(cr);
-
-    // Continuous petal mound contour
-    cairo_save(cr);
-    cairo_new_path(cr);
-    cairo_move_to(cr, 0, bar_y + 2.5f);
-    for (int x = 0; x <= width; x += 4) {
-        float h = (x < st->bar_len) ? st->bar_petals[x] : 3.0f;
-        cairo_line_to(cr, (float)x, bar_y - h);
-    }
-    cairo_line_to(cr, (float)width, bar_y + 2.5f);
-    cairo_close_path(cr);
-
-    cairo_pattern_t *pat = cairo_pattern_create_linear(0, bar_y - 8.0f, 0, bar_y + 2.5f);
-    cairo_pattern_add_color_stop_rgba(pat, 0.0, 1.0f, 0.88f, 0.94f, alpha * 0.88f);
-    cairo_pattern_add_color_stop_rgba(pat, 0.5, 0.98f, 0.65f, 0.78f, alpha * 0.85f);
-    cairo_pattern_add_color_stop_rgba(pat, 1.0, 0.85f, 0.42f, 0.58f, alpha * 0.82f);
-    cairo_set_source(cr, pat);
-    cairo_fill(cr);
-    cairo_pattern_destroy(pat);
-
-    cairo_restore(cr);
+    if (!st) return;
+    season_render_foliage_bed_tile(cr, st->bar_petals, st->bar_len, st->bed_tile, bar_y, width, alpha, 0.16, 0.04, 0.10);
 }
 
 // Render a petal tumbling gracefully through the air
@@ -581,6 +657,10 @@ static void spring_destroy(SeasonInstance *inst) {
     if (!inst) return;
     if (inst->priv) {
         SpringState *st = (SpringState*)inst->priv;
+        if (st->bed_tile) {
+            cairo_surface_destroy(st->bed_tile);
+            st->bed_tile = NULL;
+        }
         if (st->bar_petals) {
             free(st->bar_petals);
             st->bar_petals = NULL;
