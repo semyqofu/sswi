@@ -21,6 +21,8 @@ typedef struct {
     int target_fps;           // default 40
     int fountain_height;      // 0: Off, 1: Low (~150px), 2: Medium (~260px), 3: High (~420px), 4: Max (~600px)
     bool foliage_bed;         // Organic bed / mat on panel for spring petals & autumn leaves
+    bool autumn_rain;         // Enable rain streaks & splashes in autumn
+    bool autumn_leaves;       // Enable falling leaves in autumn
 } AppConfig;
 
 extern AppConfig g_config;

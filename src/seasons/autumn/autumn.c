@@ -54,6 +54,58 @@ static void init_leaf(AutumnLeaf *l, int width, int height, bool random_y) {
     }
 }
 
+static void init_raindrop(RainDrop *d, int width, int height, bool random_y) {
+    d->active = true;
+    d->x = sswi_randf(-120.0f, (float)width + 120.0f);
+    d->y = random_y ? sswi_randf(-40.0f, (float)height) : sswi_randf(-140.0f, -15.0f);
+
+    float roll = sswi_randf(0.0f, 1.0f);
+    if (roll < 0.35f) {
+        d->layer = 0;
+        d->length = sswi_randf(12.0f, 18.0f);
+        d->thickness = 0.75f;
+        d->vy = sswi_randf(430.0f, 540.0f);
+        d->alpha = sswi_randf(0.16f, 0.28f);
+    } else if (roll < 0.80f) {
+        d->layer = 1;
+        d->length = sswi_randf(18.0f, 27.0f);
+        d->thickness = 1.05f;
+        d->vy = sswi_randf(550.0f, 680.0f);
+        d->alpha = sswi_randf(0.30f, 0.45f);
+    } else {
+        d->layer = 2;
+        d->length = sswi_randf(26.0f, 38.0f);
+        d->thickness = 1.40f;
+        d->vy = sswi_randf(680.0f, 820.0f);
+        d->alpha = sswi_randf(0.42f, 0.62f);
+    }
+    d->vx = sswi_randf(-10.0f, 10.0f);
+}
+
+static void spawn_rain_splash(AutumnState *st, float x, float y, int layer, float power) {
+    RainSplash *s = &st->splashes[st->splash_head];
+    st->splash_head = (st->splash_head + 1) % MAX_RAIN_SPLASHES;
+
+    s->active = true;
+    s->x = x;
+    s->y = y;
+    s->radius = 1.4f;
+    s->max_radius = ((layer == 2) ? sswi_randf(8.5f, 13.5f) : sswi_randf(5.5f, 9.0f)) * power;
+    s->max_life = sswi_randf(0.24f, 0.38f);
+    s->life = s->max_life;
+    s->alpha = (layer == 2) ? 0.56f : 0.38f;
+
+    s->drop1_x = x - 1.5f;
+    s->drop1_y = y - 1.0f;
+    s->drop1_vx = -sswi_randf(22.0f, 52.0f) * power;
+    s->drop1_vy = -sswi_randf(48.0f, 92.0f) * power;
+
+    s->drop2_x = x + 1.5f;
+    s->drop2_y = y - 1.0f;
+    s->drop2_vx = sswi_randf(22.0f, 52.0f) * power;
+    s->drop2_vy = -sswi_randf(48.0f, 92.0f) * power;
+}
+
 // 1. Iconic 5-lobed Maple Leaf silhouette
 static void draw_maple_leaf_path(cairo_t *cr, float s) {
     cairo_new_path(cr);
@@ -307,16 +359,29 @@ static SeasonInstance* autumn_create(int width, int height, float bar_y, int bar
         st->bar_leaves[x] = fmaxf(3.2f, wave);
     }
 
-    int count = 95;
-    if (count > MAX_AUTUMN_LEAVES) count = MAX_AUTUMN_LEAVES;
+    int count = 0;
+    if (g_config.autumn_leaves) {
+        count = g_config.max_flakes / 2;
+        if (count < 20) count = 20;
+        if (count > MAX_AUTUMN_LEAVES) count = MAX_AUTUMN_LEAVES;
+        for (int i = 0; i < count; i++) {
+            init_leaf(&st->leaves[i], width, height, true);
+        }
+    }
     st->active_leaves_count = count;
 
-    for (int i = 0; i < count; i++) {
-        init_leaf(&st->leaves[i], width, height, true);
+    int rain_init = 45 + (int)((float)g_config.max_flakes * 0.42f);
+    if (rain_init < 55) rain_init = 55;
+    if (rain_init > MAX_RAIN_DROPS) rain_init = MAX_RAIN_DROPS;
+    st->active_rain_count = g_config.autumn_rain ? rain_init : 0;
+    if (g_config.autumn_rain) {
+        for (int i = 0; i < st->active_rain_count; i++) {
+            init_raindrop(&st->rain[i], width, height, true);
+        }
     }
 
-    // Seed realistic autumn leaves resting along the dock
-    if (bar_y > 0 && bar_y < (float)height) {
+    // Seed realistic autumn leaves resting along the dock if leaves mode enabled
+    if (g_config.autumn_leaves && bar_y > 0 && bar_y < (float)height) {
         int initial_landed = 32;
         for (int i = 0; i < initial_landed; i++) {
             st->landed[i].active = true;
@@ -385,17 +450,35 @@ static void autumn_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
         inst->bar_y += (inst->target_bar_y - inst->bar_y) * (1.0f - expf(-8.0f * fdt));
     }
 
-    int target_count = cfg->max_flakes / 2;
-    if (target_count < 20) target_count = 20;
-    if (target_count > MAX_AUTUMN_LEAVES) target_count = MAX_AUTUMN_LEAVES;
-    if (target_count > st->active_leaves_count) {
-        for (int i = st->active_leaves_count; i < target_count; i++) {
-            if (!st->leaves[i].active) {
-                init_leaf(&st->leaves[i], inst->width, inst->height, true);
+    int target_count = 0;
+    if (cfg->autumn_leaves) {
+        target_count = cfg->max_flakes / 2;
+        if (target_count < 20) target_count = 20;
+        if (target_count > MAX_AUTUMN_LEAVES) target_count = MAX_AUTUMN_LEAVES;
+        if (target_count > st->active_leaves_count) {
+            for (int i = st->active_leaves_count; i < target_count; i++) {
+                if (!st->leaves[i].active) {
+                    init_leaf(&st->leaves[i], inst->width, inst->height, true);
+                }
             }
         }
     }
     st->active_leaves_count = target_count;
+
+    int target_rain = 0;
+    if (cfg->autumn_rain) {
+        target_rain = 45 + (int)((float)cfg->max_flakes * 0.42f);
+        if (target_rain < 55) target_rain = 55;
+        if (target_rain > MAX_RAIN_DROPS) target_rain = MAX_RAIN_DROPS;
+        if (target_rain > st->active_rain_count) {
+            for (int i = st->active_rain_count; i < target_rain; i++) {
+                if (!st->rain[i].active) {
+                    init_raindrop(&st->rain[i], inst->width, inst->height, true);
+                }
+            }
+        }
+    }
+    st->active_rain_count = target_rain;
 
     float wind_x = cfg->wind * 50.0f;
     float limit_y = inst->bar_y > 0 ? inst->bar_y : (float)inst->height;
@@ -408,6 +491,14 @@ static void autumn_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
     for (int i = 0; i < MAX_AUTUMN_LEAVES; i++) {
         AutumnLeaf *l = &st->leaves[i];
         if (!l->active) continue;
+
+        if (!cfg->autumn_leaves) {
+            l->alpha -= 1.4f * fdt;
+            if (l->alpha <= 0.0f) {
+                l->active = false;
+                continue;
+            }
+        }
 
         l->sway_phase += l->sway_speed * (0.4f + 0.6f * speed) * fdt;
         l->angle += l->angular_vel * (0.4f + 0.6f * speed) * fdt;
@@ -627,6 +718,78 @@ static void autumn_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
             st->sweep_active = false;
         }
     }
+
+    // 4. Update Autumn Rain & Dock Impact Splashes
+    float rain_wind_x = cfg->wind * 135.0f;
+    for (int i = 0; i < MAX_RAIN_DROPS; i++) {
+        RainDrop *d = &st->rain[i];
+        if (!d->active) continue;
+
+        float gust_push = 0.0f;
+        if (st->sweep_active && d->y >= limit_y - 180.0f &&
+            d->x >= st->sweep_x - 150.0f && d->x <= st->sweep_x + 120.0f) {
+            gust_push = 360.0f * st->sweep_dir;
+        }
+
+        d->x += (rain_wind_x + d->vx + gust_push) * speed * fdt;
+        d->y += d->vy * speed * fdt;
+
+        // Subtle umbrella-like pointer deflection while dragging
+        if (st->pointer_down) {
+            float pdx = d->x - st->drag_cur_x;
+            float pdy = d->y - st->drag_cur_y;
+            float dist_sq = pdx * pdx + pdy * pdy;
+            if (dist_sq < 12100.0f && dist_sq > 1.0f) { // 110px umbrella radius
+                float dist = sqrtf(dist_sq);
+                d->x += (pdx / dist) * (1.0f - dist / 110.0f) * 210.0f * fdt;
+            }
+        }
+
+        float hit_y = limit_y;
+        int ix = (int)d->x;
+        if (cfg->autumn_leaves && cfg->foliage_bed && ix >= 0 && ix < st->bar_len) {
+            hit_y = limit_y - fminf(6.0f, st->bar_leaves[ix] * 0.8f);
+        }
+
+        if (d->y >= hit_y && limit_y < (float)inst->height - 4.0f) {
+            if (d->layer >= 1 && d->x >= 0.0f && d->x <= (float)inst->width) {
+                spawn_rain_splash(st, d->x, hit_y + sswi_randf(-0.5f, 1.5f), d->layer, 1.0f);
+            }
+            if (i < st->active_rain_count && cfg->autumn_rain) {
+                init_raindrop(d, inst->width, inst->height, false);
+            } else {
+                d->active = false;
+            }
+        } else if (d->y > (float)inst->height + 40.0f || d->x < -160.0f || d->x > (float)inst->width + 160.0f) {
+            if (i < st->active_rain_count && cfg->autumn_rain) {
+                init_raindrop(d, inst->width, inst->height, false);
+            } else {
+                d->active = false;
+            }
+        }
+    }
+
+    for (int i = 0; i < MAX_RAIN_SPLASHES; i++) {
+        RainSplash *s = &st->splashes[i];
+        if (!s->active) continue;
+
+        s->life -= fdt;
+        if (s->life <= 0.0f) {
+            s->active = false;
+            continue;
+        }
+        float prog = 1.0f - (s->life / s->max_life);
+        float ease = 1.0f - (1.0f - prog) * (1.0f - prog);
+        s->radius = 1.4f + (s->max_radius - 1.4f) * ease;
+
+        s->drop1_x += s->drop1_vx * fdt;
+        s->drop1_y += s->drop1_vy * fdt;
+        s->drop1_vy += 380.0f * fdt;
+
+        s->drop2_x += s->drop2_vx * fdt;
+        s->drop2_y += s->drop2_vy * fdt;
+        s->drop2_vy += 380.0f * fdt;
+    }
 }
 
 static void render_autumn_bed(cairo_t *cr, AutumnState *st, float bar_y, int width, float alpha) {
@@ -713,6 +876,88 @@ static void render_landed_leaf(cairo_t *cr, float x, float y, float s, float ang
     cairo_restore(cr);
 }
 
+static void render_rain_layer(cairo_t *cr, AutumnState *st, float limit_y, int width, float wind, float speed, bool foreground) {
+    float base_vx = wind * 135.0f;
+    cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+
+    for (int i = 0; i < MAX_RAIN_DROPS; i++) {
+        RainDrop *d = &st->rain[i];
+        if (!d->active) continue;
+        if (foreground ? (d->layer < 2) : (d->layer >= 2)) continue;
+
+        float eff_vx = base_vx + d->vx;
+        if (st->sweep_active && d->y >= limit_y - 180.0f &&
+            d->x >= st->sweep_x - 150.0f && d->x <= st->sweep_x + 120.0f) {
+            eff_vx += 360.0f * st->sweep_dir;
+        }
+
+        float vx_s = eff_vx * speed;
+        float vy_s = d->vy * speed;
+        float mag = sqrtf(vx_s * vx_s + vy_s * vy_s);
+        if (mag < 1.0f) continue;
+
+        float ux = vx_s / mag;
+        float uy = vy_s / mag;
+        float tx = d->x - ux * d->length;
+        float ty = d->y - uy * d->length;
+
+        if (tx < -40.0f && d->x < -40.0f) continue;
+        if (tx > (float)width + 40.0f && d->x > (float)width + 40.0f) continue;
+
+        float m1x = d->x - ux * (d->length * 0.62f);
+        float m1y = d->y - uy * (d->length * 0.62f);
+        float m2x = d->x - ux * (d->length * 0.28f);
+        float m2y = d->y - uy * (d->length * 0.28f);
+
+        // Seamless 3-segment streak: soft tail -> mid body -> luminous drop tip (zero double-stroke seams)
+        cairo_set_source_rgba(cr, 0.68, 0.82, 0.96, (double)d->alpha * 0.22);
+        cairo_set_line_width(cr, (double)d->thickness * 0.72);
+        cairo_move_to(cr, (double)tx, (double)ty);
+        cairo_line_to(cr, (double)m1x, (double)m1y);
+        cairo_stroke(cr);
+
+        cairo_set_source_rgba(cr, 0.78, 0.89, 0.99, (double)d->alpha * 0.56);
+        cairo_set_line_width(cr, (double)d->thickness * 0.85);
+        cairo_move_to(cr, (double)m1x, (double)m1y);
+        cairo_line_to(cr, (double)m2x, (double)m2y);
+        cairo_stroke(cr);
+
+        cairo_set_source_rgba(cr, 0.90, 0.96, 1.00, (double)d->alpha * 0.88);
+        cairo_set_line_width(cr, (double)d->thickness * 0.92);
+        cairo_move_to(cr, (double)m2x, (double)m2y);
+        cairo_line_to(cr, (double)d->x, (double)d->y);
+        cairo_stroke(cr);
+    }
+    cairo_set_line_cap(cr, CAIRO_LINE_CAP_BUTT);
+}
+
+static void render_rain_splashes(cairo_t *cr, AutumnState *st) {
+    for (int i = 0; i < MAX_RAIN_SPLASHES; i++) {
+        RainSplash *s = &st->splashes[i];
+        if (!s->active) continue;
+
+        float fade = s->life / s->max_life;
+        float a = s->alpha * fade;
+
+        // Expanding flat water ripple ring on panel surface
+        cairo_save(cr);
+        cairo_translate(cr, (double)s->x, (double)s->y);
+        cairo_scale(cr, 1.0, 0.28);
+        cairo_set_source_rgba(cr, 0.80, 0.91, 1.0, (double)a * 0.75);
+        cairo_set_line_width(cr, 1.3);
+        cairo_arc(cr, 0.0, 0.0, (double)s->radius, 0.0, 2.0 * M_PI);
+        cairo_stroke(cr);
+        cairo_restore(cr);
+
+        // Two tiny arcing bounce droplets
+        cairo_set_source_rgba(cr, 0.86, 0.94, 1.0, (double)a);
+        cairo_arc(cr, (double)s->drop1_x, (double)s->drop1_y, 1.15, 0.0, 2.0 * M_PI);
+        cairo_fill(cr);
+        cairo_arc(cr, (double)s->drop2_x, (double)s->drop2_y, 1.15, 0.0, 2.0 * M_PI);
+        cairo_fill(cr);
+    }
+}
+
 static void autumn_render(SeasonInstance *inst, cairo_t *cr) {
     if (!inst || !inst->priv) return;
     AutumnState *st = (AutumnState*)inst->priv;
@@ -722,13 +967,19 @@ static void autumn_render(SeasonInstance *inst, cairo_t *cr) {
     cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
     cairo_set_antialias(cr, CAIRO_ANTIALIAS_GRAY);
 
-    // 1. Render autumn mulch bed on dock if enabled
-    if (g_config.foliage_bed && inst->bar_y > 0 && inst->bar_y < (float)inst->height) {
+    float limit_y = inst->bar_y > 0 ? inst->bar_y : (float)inst->height;
+    float speed = g_config.speed_factor > 0.1f ? g_config.speed_factor : 1.0f;
+
+    // 0. Far & mid background rain streaks
+    render_rain_layer(cr, st, limit_y, inst->width, g_config.wind, speed, false);
+
+    // 1. Render autumn mulch bed on dock if leaves & bed enabled
+    if (g_config.autumn_leaves && g_config.foliage_bed && inst->bar_y > 0 && inst->bar_y < (float)inst->height) {
         render_autumn_bed(cr, st, inst->bar_y, inst->width, 0.95f);
     }
 
     // 2. Render all landed leaves on dock
-    if (inst->bar_y > 0 && inst->bar_y < (float)inst->height) {
+    if (g_config.autumn_leaves && inst->bar_y > 0 && inst->bar_y < (float)inst->height) {
         for (int i = 0; i < MAX_LANDED_LEAVES; i++) {
             LandedLeaf *ll = &st->landed[i];
             if (!ll->active) continue;
@@ -752,6 +1003,9 @@ static void autumn_render(SeasonInstance *inst, cairo_t *cr) {
         }
     }
 
+    // 2.5. Render dock rain splashes & ripples
+    render_rain_splashes(cr, st);
+
     // 3. Render wind sweep wave (tractor analogue)
     if (st->sweep_active) {
         season_render_wind_gust(cr, st->sweep_x, inst->bar_y, st->sweep_wave_phase, st->sweep_dir, false);
@@ -764,6 +1018,9 @@ static void autumn_render(SeasonInstance *inst, cairo_t *cr) {
         render_falling_leaf(cr, l->x, l->y, l->size, l->angle, l->sway_phase,
                             l->shape_type, l->r, l->g, l->b, l->alpha);
     }
+
+    // 5. Foreground fast rain streaks for depth parallax
+    render_rain_layer(cr, st, limit_y, inst->width, g_config.wind, speed, true);
 }
 
 static void autumn_resize(SeasonInstance *inst, int width, int height, float bar_y, int bar_h) {
@@ -797,6 +1054,9 @@ static void autumn_action(SeasonInstance *inst, const char *action) {
         }
         for (int i = 0; i < MAX_LANDED_LEAVES; i++) {
             st->landed[i].active = false;
+        }
+        for (int i = 0; i < MAX_RAIN_SPLASHES; i++) {
+            st->splashes[i].active = false;
         }
         st->landed_count = 0;
         st->landed_head = 0;
@@ -878,6 +1138,15 @@ static void autumn_on_pointer_release(SeasonInstance *inst, float x, float y, gu
         float max_x = st->drag_max_x + 24.0f;
         if (min_x < 0.0f) min_x = 0.0f;
         if (max_x > (float)inst->width) max_x = (float)inst->width;
+
+        if (!cfg->autumn_leaves) {
+            if (cfg->autumn_rain) {
+                for (int i = 0; i < 14; i++) {
+                    spawn_rain_splash(st, sswi_randf(min_x, max_x), bar_y, 2, 1.35f);
+                }
+            }
+            return;
+        }
 
         float base_v0 = 475.0f;
         switch (cfg->fountain_height) {

@@ -93,6 +93,25 @@ static void on_toggle_foliage_bed(GtkCheckMenuItem *item, gpointer user_data) {
     SSWI_LOG("Dock foliage bed: %s", g_config.foliage_bed ? "ON" : "OFF");
 }
 
+static gboolean tray_rebuild_idle_cb(gpointer user_data) {
+    tray_rebuild_menu();
+    return G_SOURCE_REMOVE;
+}
+
+static void on_autumn_mode_changed(GtkRadioMenuItem *item, gpointer user_data) {
+    if (!gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(item))) return;
+    int mode = GPOINTER_TO_INT(user_data); // 0: leaves only, 1: rain + leaves, 2: rain only
+    bool new_leaves = (mode != 2);
+    bool new_rain = (mode != 0);
+    if (g_config.autumn_leaves == new_leaves && g_config.autumn_rain == new_rain) return;
+    g_config.autumn_leaves = new_leaves;
+    g_config.autumn_rain = new_rain;
+    config_save(&g_config);
+    SSWI_LOG("Autumn weather mode changed: leaves=%s, rain=%s",
+             new_leaves ? "ON" : "OFF", new_rain ? "ON" : "OFF");
+    g_idle_add(tray_rebuild_idle_cb, NULL);
+}
+
 static void on_toggle_auto_tractor(GtkCheckMenuItem *item, gpointer user_data) {
     g_config.auto_tractor = gtk_check_menu_item_get_active(item);
     config_save(&g_config);
@@ -205,7 +224,15 @@ void tray_rebuild_menu(void) {
     const char *toggle_label = "❄️ Снегопад (Вкл / Выкл)";
     if (is_spring) toggle_label = "🌸 Цветение сакуры (Вкл / Выкл)";
     else if (is_summer) toggle_label = "☀️ Летняя атмосфера (Вкл / Выкл)";
-    else if (is_autumn) toggle_label = "🍂 Осенний листопад (Вкл / Выкл)";
+    else if (is_autumn) {
+        if (g_config.autumn_rain && !g_config.autumn_leaves) {
+            toggle_label = "🌧️ Осенний дождь (Вкл / Выкл)";
+        } else if (g_config.autumn_rain && g_config.autumn_leaves) {
+            toggle_label = "🌧️🍂 Осень: дождь и листья (Вкл / Выкл)";
+        } else {
+            toggle_label = "🍂 Осенний листопад (Вкл / Выкл)";
+        }
+    }
 
     GtkWidget *item_toggle = gtk_check_menu_item_new_with_label(toggle_label);
     gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(item_toggle), g_config.enabled);
@@ -255,6 +282,31 @@ void tray_rebuild_menu(void) {
         g_signal_connect(item_clear, "activate", G_CALLBACK(on_clear_action), NULL);
         gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_clear);
     } else if (is_autumn) {
+        GtkWidget *item_mode = gtk_menu_item_new_with_label("🌦️ Погода в осени (Листья / Дождь)");
+        GtkWidget *mode_menu = gtk_menu_new();
+        gtk_menu_item_set_submenu(GTK_MENU_ITEM(item_mode), mode_menu);
+
+        int cur_mode = 0;
+        if (g_config.autumn_rain && g_config.autumn_leaves) cur_mode = 1;
+        else if (g_config.autumn_rain && !g_config.autumn_leaves) cur_mode = 2;
+
+        GSList *mode_group = NULL;
+        const char *mode_labels[] = {
+            "🍂 Только листопад",
+            "🌧️🍂 Дождь и листопад",
+            "🌧️ Только осенний дождь"
+        };
+        for (int i = 0; i < 3; i++) {
+            GtkWidget *radio = gtk_radio_menu_item_new_with_label(mode_group, mode_labels[i]);
+            mode_group = gtk_radio_menu_item_get_group(GTK_RADIO_MENU_ITEM(radio));
+            if (i == cur_mode) {
+                gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(radio), TRUE);
+            }
+            g_signal_connect(radio, "toggled", G_CALLBACK(on_autumn_mode_changed), GINT_TO_POINTER(i));
+            gtk_menu_shell_append(GTK_MENU_SHELL(mode_menu), radio);
+        }
+        gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_mode);
+
         GtkWidget *item_tractor = gtk_menu_item_new_with_label("🍂💨 Осенний шквал (сдуть листья)");
         g_signal_connect(item_tractor, "activate", G_CALLBACK(on_call_tractor), NULL);
         gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_tractor);
@@ -298,7 +350,15 @@ void tray_rebuild_menu(void) {
     const char *density_title = "🌨️ Интенсивность снега";
     if (is_spring) density_title = "🌸 Плотность цветения сакуры";
     else if (is_summer) density_title = "☀️ Количество светлячков и пушинок";
-    else if (is_autumn) density_title = "🍂 Интенсивность листопада";
+    else if (is_autumn) {
+        if (g_config.autumn_rain && !g_config.autumn_leaves) {
+            density_title = "🌧️ Интенсивность дождя";
+        } else if (g_config.autumn_rain) {
+            density_title = "🌧️🍂 Интенсивность дождя и листьев";
+        } else {
+            density_title = "🍂 Интенсивность листопада";
+        }
+    }
 
     GtkWidget *item_density = gtk_menu_item_new_with_label(density_title);
     GtkWidget *density_menu = gtk_menu_new();

@@ -71,6 +71,8 @@ void config_set_defaults(AppConfig *cfg) {
     cfg->target_fps = 0; // 0 = Follow monitor native refresh rates (VSync, 60/100/144+ Hz)
     cfg->fountain_height = 2; // 0=Off, 1=Low(~150px), 2=Medium(~260px, Default), 3=High(~420px), 4=Max(~600px)
     cfg->foliage_bed = true; // Default to having a soft organic bed under petals/leaves on dock
+    cfg->autumn_rain = false;
+    cfg->autumn_leaves = true;
 }
 
 bool config_load(AppConfig *cfg) {
@@ -132,6 +134,13 @@ bool config_load(AppConfig *cfg) {
             cfg->fountain_height = g_key_file_get_integer(kf, grp, "fountain_height", NULL);
         if (g_key_file_has_key(kf, grp, "foliage_bed", NULL))
             cfg->foliage_bed = g_key_file_get_boolean(kf, grp, "foliage_bed", NULL);
+        if (g_key_file_has_key(kf, grp, "autumn_rain", NULL))
+            cfg->autumn_rain = g_key_file_get_boolean(kf, grp, "autumn_rain", NULL);
+        if (g_key_file_has_key(kf, grp, "autumn_leaves", NULL))
+            cfg->autumn_leaves = g_key_file_get_boolean(kf, grp, "autumn_leaves", NULL);
+        if (!cfg->autumn_rain && !cfg->autumn_leaves) {
+            cfg->autumn_leaves = true;
+        }
     }
 
     g_key_file_free(kf);
@@ -164,6 +173,8 @@ bool config_save(const AppConfig *cfg) {
     g_key_file_set_integer(kf, grp, "target_fps", cfg->target_fps);
     g_key_file_set_integer(kf, grp, "fountain_height", cfg->fountain_height);
     g_key_file_set_boolean(kf, grp, "foliage_bed", cfg->foliage_bed);
+    g_key_file_set_boolean(kf, grp, "autumn_rain", cfg->autumn_rain);
+    g_key_file_set_boolean(kf, grp, "autumn_leaves", cfg->autumn_leaves);
 
     GError *error = NULL;
     if (!g_key_file_save_to_file(kf, path, &error)) {

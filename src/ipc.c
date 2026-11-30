@@ -31,7 +31,7 @@ static float parse_float_safe(const char *str) {
 }
 
 static void handle_client_command(int client_fd, const char *cmd) {
-    char response[256] = "OK\n";
+    char response[384] = "OK\n";
     if (strncmp(cmd, "TRACTOR", 7) == 0 || strncmp(cmd, "SWEEP", 5) == 0 || strncmp(cmd, "GUST", 4) == 0) {
         layer_manager_trigger_action("tractor");
         g_snprintf(response, sizeof(response), "OK: Wind sweep / tractor dispatched across screens\n");
@@ -58,14 +58,40 @@ static void handle_client_command(int client_fd, const char *cmd) {
         layer_manager_trigger_action("snowman");
         g_snprintf(response, sizeof(response), "OK: Snowman summoned on the bar\n");
     } else if (strncmp(cmd, "STATUS", 6) == 0) {
+        const char *autumn_mode = g_config.autumn_rain
+            ? (g_config.autumn_leaves ? "rain+leaves" : "rain-only")
+            : "leaves-only";
         g_snprintf(response, sizeof(response),
-            "Season: %s | Enabled: %s | Density: %d (%d flakes) | Wind: %.2f | Bar: %dpx (+%.1fpx) | Fountain: level %d | Accumulation: %s | Bed: %s\n",
-            g_config.season, g_config.enabled ? "yes" : "no",
+            "Season: %s (%s) | Enabled: %s | Density: %d (%d flakes) | Wind: %.2f | Bar: %dpx (+%.1fpx) | Fountain: level %d | Accumulation: %s | Bed: %s\n",
+            g_config.season, autumn_mode, g_config.enabled ? "yes" : "no",
             g_config.density, g_config.max_flakes,
             g_config.wind, g_config.panel_height, g_config.panel_offset_y,
             g_config.fountain_height,
             g_config.snow_accumulation ? "on" : "off",
             g_config.foliage_bed ? "on" : "off");
+    } else if (strncmp(cmd, "RAIN:", 5) == 0) {
+        const char *val = cmd + 5;
+        while (*val == ' ') val++;
+        if (g_ascii_strcasecmp(val, "only") == 0) {
+            g_config.autumn_rain = true;
+            g_config.autumn_leaves = false;
+        } else if (g_ascii_strcasecmp(val, "both") == 0) {
+            g_config.autumn_rain = true;
+            g_config.autumn_leaves = true;
+        } else if (g_ascii_strcasecmp(val, "toggle") == 0) {
+            g_config.autumn_rain = !g_config.autumn_rain;
+            if (!g_config.autumn_rain) g_config.autumn_leaves = true;
+        } else if (g_ascii_strcasecmp(val, "1") == 0 || g_ascii_strcasecmp(val, "on") == 0 || g_ascii_strcasecmp(val, "true") == 0) {
+            g_config.autumn_rain = true;
+        } else if (g_ascii_strcasecmp(val, "0") == 0 || g_ascii_strcasecmp(val, "off") == 0 || g_ascii_strcasecmp(val, "false") == 0) {
+            g_config.autumn_rain = false;
+            g_config.autumn_leaves = true;
+        }
+        config_save(&g_config);
+        tray_rebuild_menu();
+        g_snprintf(response, sizeof(response), "OK: Autumn weather -> rain=%s, leaves=%s\n",
+                   g_config.autumn_rain ? "on" : "off",
+                   g_config.autumn_leaves ? "on" : "off");
     } else if (strncmp(cmd, "BED:", 4) == 0) {
         const char *val = cmd + 4;
         while (*val == ' ') val++;

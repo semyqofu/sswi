@@ -5,6 +5,30 @@
 
 #define MAX_AUTUMN_LEAVES 500
 #define MAX_LANDED_LEAVES 350
+#define MAX_RAIN_DROPS 340
+#define MAX_RAIN_SPLASHES 100
+
+typedef struct {
+    float x, y;
+    float vx, vy;
+    float length;
+    float thickness;
+    float alpha;
+    int layer;          // 0: far fine drizzle, 1: mid crisp drop, 2: close fast streak
+    bool active;
+} RainDrop;
+
+typedef struct {
+    float x, y;
+    float radius;
+    float max_radius;
+    float life;
+    float max_life;
+    float drop1_x, drop1_y, drop1_vx, drop1_vy;
+    float drop2_x, drop2_y, drop2_vx, drop2_vy;
+    float alpha;
+    bool active;
+} RainSplash;
 
 typedef struct {
     float x;
@@ -56,6 +80,12 @@ typedef struct {
     // Falling leaves pool
     AutumnLeaf leaves[MAX_AUTUMN_LEAVES];
     int active_leaves_count;
+
+    // Autumn rain drops & dock splashes
+    RainDrop rain[MAX_RAIN_DROPS];
+    int active_rain_count;
+    RainSplash splashes[MAX_RAIN_SPLASHES];
+    int splash_head;
 
     // Landed leaves on dock
     LandedLeaf landed[MAX_LANDED_LEAVES];
