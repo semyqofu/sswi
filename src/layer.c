@@ -174,6 +174,18 @@ static void on_size_allocate(GtkWidget *widget, GtkAllocation *alloc, gpointer u
     int h = alloc->height;
     if (w <= 0 || h <= 0) return;
 
+    GdkRectangle geom = {0};
+    if (lwin->monitor) {
+        gdk_monitor_get_geometry(lwin->monitor, &geom);
+    }
+
+    // Ignore transient pre-configure GTK sizes (e.g. default 200x200) before Wayland compositor configures the layer surface
+    if (geom.width >= 400 && geom.height >= 300 && (w < geom.width / 2 || h < geom.height / 2)) {
+        return;
+    }
+
+    int old_w = lwin->width;
+    int old_h = lwin->height;
     lwin->width = w;
     lwin->height = h;
 
@@ -194,7 +206,14 @@ static void on_size_allocate(GtkWidget *widget, GtkAllocation *alloc, gpointer u
     }
 
     const SeasonOps *ops = season_get_ops(g_config.season);
-    if (!lwin->season_inst) {
+    bool dramatic_resize = lwin->season_inst && old_w > 0 && old_h > 0 &&
+                           (w > old_w * 2 || h > old_h * 2);
+
+    if (!lwin->season_inst || dramatic_resize) {
+        if (lwin->season_inst) {
+            lwin->season_inst->ops->destroy(lwin->season_inst);
+            lwin->season_inst = NULL;
+        }
         lwin->season_inst = ops->create(w, h, target_y, bar_h);
         lwin->season_inst->target_bar_y = target_y;
         lwin->season_inst->is_fullscreen = lwin->is_fullscreen;
@@ -229,6 +248,12 @@ static LayerWindow* create_layer_window(GdkMonitor *monitor) {
 
     GtkWidget *win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
     lwin->window = win;
+
+    GdkRectangle mon_geom = {0};
+    gdk_monitor_get_geometry(monitor, &mon_geom);
+    if (mon_geom.width > 0 && mon_geom.height > 0) {
+        gtk_window_set_default_size(GTK_WINDOW(win), mon_geom.width, mon_geom.height);
+    }
 
     gtk_layer_init_for_window(GTK_WINDOW(win));
     gtk_layer_set_namespace(GTK_WINDOW(win), "sswi-overlay");
@@ -313,7 +338,7 @@ void layer_manager_update_fullscreen(void) {
 
     for (GList *l = g_layer_mgr.windows; l != NULL; l = l->next) {
         LayerWindow *lwin = (LayerWindow*)l->data;
-        if (!lwin || !lwin->season_inst) continue;
+        if (!lwin) continue;
 
         bool fs = false;
         for (int i = 0; i < n_mons; i++) {
@@ -324,18 +349,18 @@ void layer_manager_update_fullscreen(void) {
             }
         }
 
-        if (lwin->height > 200) {
-            float target = layer_calculate_target_bar_y(lwin->height, lwin->bar_h, fs);
-            lwin->season_inst->target_bar_y = target;
-        }
-
         if (fs != lwin->is_fullscreen) {
             lwin->is_fullscreen = fs;
+            if (lwin->season_inst && lwin->height > 300) {
+                lwin->season_inst->is_fullscreen = fs;
+                float target = layer_calculate_target_bar_y(lwin->height, lwin->bar_h, fs);
+                lwin->season_inst->target_bar_y = target;
+                SSWI_LOG("Monitor '%s' (%s) fullscreen -> %s (bar_y target: %.1f)",
+                         lwin->monitor_name, lwin->monitor_model, fs ? "ON" : "OFF", target);
+            }
+        } else if (lwin->season_inst && lwin->height > 300) {
             lwin->season_inst->is_fullscreen = fs;
-            float target = layer_calculate_target_bar_y(lwin->height, lwin->bar_h, fs);
-            lwin->season_inst->target_bar_y = target;
-            SSWI_LOG("Monitor '%s' (%s) fullscreen -> %s (bar_y target: %.1f)",
-                     lwin->monitor_name, lwin->monitor_model, fs ? "ON" : "OFF", target);
+            lwin->season_inst->target_bar_y = layer_calculate_target_bar_y(lwin->height, lwin->bar_h, fs);
         }
     }
 }
@@ -462,6 +487,9 @@ void layer_manager_set_season(const char *name) {
         }
         int w = lwin->width;
         int h = lwin->height;
+        if (w <= 0 || h <= 0) {
+            continue;
+        }
         int bar_h = g_config.panel_height > 0 ? g_config.panel_height : lwin->bar_h;
         if (bar_h <= 0) {
             int detected_y = 0, detected_h = 0;
