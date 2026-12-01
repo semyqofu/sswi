@@ -1483,51 +1483,32 @@ static void winter_render(SeasonInstance *inst, cairo_t *cr) {
         }
 
         if (max_h > 0.5f) {
-            float max_base_off = fminf(8.0f, (float)inst->height - bar_y);
-            if (max_base_off < 0.0f) max_base_off = 0.0f;
-            float base_y = bar_y + max_base_off;
+            float base_y = bar_y + 8.0f;
+            if (base_y > (float)inst->height) base_y = (float)inst->height;
 
             cairo_pattern_t *grad = cairo_pattern_create_linear(0, bar_y - st->max_snow_height, 0, base_y);
             cairo_pattern_add_color_stop_rgba(grad, 0.0, 1.0, 1.0, 1.0, 0.98);    // Pure white crest
             cairo_pattern_add_color_stop_rgba(grad, 0.65, 0.92, 0.96, 1.0, 0.95); // Subtle ice-blue
             cairo_pattern_add_color_stop_rgba(grad, 1.0, 0.80, 0.88, 0.98, 0.92); // Shadow base
 
-            // Snow mound polygon with zero thickness over bare cleared segments
-            cairo_new_path(cr);
-            cairo_move_to(cr, 0.0, (double)bar_y);
+            // Snow mound polygon
+            cairo_move_to(cr, 0, (double)base_y);
             for (int x = 0; x < width; x += 4) {
                 float h = st->bar_snow[x];
-                float top_y = (h > 0.2f) ? (bar_y - h) : bar_y;
-                cairo_line_to(cr, (double)x, (double)top_y);
+                cairo_line_to(cr, (double)x, (double)(bar_y - h));
             }
-            float h_end = st->bar_snow[width - 1];
-            cairo_line_to(cr, (double)width, (double)((h_end > 0.2f) ? (bar_y - h_end) : bar_y));
-            for (int x = ((width - 1) / 4) * 4; x >= 0; x -= 4) {
-                float h = st->bar_snow[x];
-                float b_off = (h > 0.2f) ? fminf(max_base_off, h * 2.2f) : 0.0f;
-                cairo_line_to(cr, (double)x, (double)(bar_y + b_off));
-            }
+            cairo_line_to(cr, (double)width, (double)(bar_y - st->bar_snow[width - 1]));
+            cairo_line_to(cr, (double)width, (double)base_y);
             cairo_close_path(cr);
 
             cairo_set_source(cr, grad);
             cairo_fill(cr);
             cairo_pattern_destroy(grad);
 
-            // Bright white crest highlight curve ONLY where snowdrift actually exists
-            bool drawing_seg = false;
-            cairo_new_path(cr);
-            for (int x = 0; x < width; x += 4) {
-                float h = st->bar_snow[x];
-                if (h > 0.35f) {
-                    if (!drawing_seg) {
-                        cairo_move_to(cr, (double)x, (double)(bar_y - h));
-                        drawing_seg = true;
-                    } else {
-                        cairo_line_to(cr, (double)x, (double)(bar_y - h));
-                    }
-                } else {
-                    drawing_seg = false;
-                }
+            // Bright white crest highlight curve
+            cairo_move_to(cr, 0, (double)(bar_y - st->bar_snow[0]));
+            for (int x = 4; x < width; x += 4) {
+                cairo_line_to(cr, (double)x, (double)(bar_y - st->bar_snow[x]));
             }
             cairo_set_source_rgba(cr, 1.0, 1.0, 1.0, 0.95);
             cairo_set_line_width(cr, 1.8);
