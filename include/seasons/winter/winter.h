@@ -84,9 +84,14 @@ typedef struct {
     Snowflake flakes[MAX_FLAKES];
     int active_flakes_count;
 
-    // Cached pre-rendered snowflake surfaces for fast SIMD blitting
+    // Cached pre-rendered snowflake, tractor, smoke & spray surfaces for 0-drop FPS
     cairo_surface_t *flake_sprites[3];
     int sprite_sizes[3];
+    cairo_surface_t *tractor_body_sprite;
+    cairo_surface_t *tractor_wheel_rear;
+    cairo_surface_t *tractor_wheel_front;
+    cairo_surface_t *smoke_sprite;
+    cairo_surface_t *spray_sprites[4];
 
     // Snow heightmap on bar
     float *bar_snow;

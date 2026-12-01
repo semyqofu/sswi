@@ -16,13 +16,9 @@ static gboolean on_draw(GtkWidget *widget, cairo_t *cr, gpointer user_data) {
     LayerWindow *lwin = (LayerWindow*)user_data;
     if (!lwin || !lwin->season_inst) return FALSE;
 
-    // Clear transparent layer surface
-    cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
-    cairo_paint(cr);
-    cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
-    cairo_set_antialias(cr, CAIRO_ANTIALIAS_GRAY);
-
     if (!g_layer_mgr.enabled) {
+        cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
+        cairo_paint(cr);
         return FALSE;
     }
 
