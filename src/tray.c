@@ -51,6 +51,10 @@ static void on_summer_swarm(GtkMenuItem *item, gpointer user_data) {
     layer_manager_trigger_action("swarm");
 }
 
+static void on_summer_bloom(GtkMenuItem *item, gpointer user_data) {
+    layer_manager_trigger_action("bloom");
+}
+
 static void on_autumn_gust(GtkMenuItem *item, gpointer user_data) {
     layer_manager_trigger_action("gust");
 }
@@ -113,6 +117,17 @@ static void on_autumn_mode_changed(GtkRadioMenuItem *item, gpointer user_data) {
     config_save(&g_config);
     SSWI_LOG("Autumn weather mode changed: leaves=%s, rain=%s",
              new_leaves ? "ON" : "OFF", new_rain ? "ON" : "OFF");
+    g_idle_add(tray_rebuild_idle_cb, NULL);
+}
+
+static void on_summer_mode_changed(GtkRadioMenuItem *item, gpointer user_data) {
+    if (!gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(item))) return;
+    int mode = GPOINTER_TO_INT(user_data); // 0: balanced, 1: sunny meadow, 2: firefly night
+    if (mode < 0 || mode > 2) mode = 0;
+    if (g_config.summer_mode == mode) return;
+    g_config.summer_mode = mode;
+    config_save(&g_config);
+    SSWI_LOG("Summer atmosphere mode changed to: %d", mode);
     g_idle_add(tray_rebuild_idle_cb, NULL);
 }
 
@@ -227,8 +242,15 @@ void tray_rebuild_menu(void) {
     // --- 1. Toggle Active for Current Season ---
     const char *toggle_label = "❄️ Снегопад (Вкл / Выкл)";
     if (is_spring) toggle_label = "🌸 Цветение сакуры (Вкл / Выкл)";
-    else if (is_summer) toggle_label = "☀️ Летняя атмосфера (Вкл / Выкл)";
-    else if (is_autumn) {
+    else if (is_summer) {
+        if (g_config.summer_mode == 1) {
+            toggle_label = "🦋 Летний луг и бабочки (Вкл / Выкл)";
+        } else if (g_config.summer_mode == 2) {
+            toggle_label = "✨ Летняя ночь и светлячки (Вкл / Выкл)";
+        } else {
+            toggle_label = "☀️ Летняя атмосфера (Вкл / Выкл)";
+        }
+    } else if (is_autumn) {
         if (g_config.autumn_rain && !g_config.autumn_leaves) {
             toggle_label = "🌧️ Осенний дождь (Вкл / Выкл)";
         } else if (g_config.autumn_rain && g_config.autumn_leaves) {
@@ -278,15 +300,44 @@ void tray_rebuild_menu(void) {
         g_signal_connect(item_clear, "activate", G_CALLBACK(on_clear_action), NULL);
         gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_clear);
     } else if (is_summer) {
-        GtkWidget *item_swarm = gtk_menu_item_new_with_label("✨ Приманить светлячков");
+        GtkWidget *item_mode = gtk_menu_item_new_with_label("🌻 Атмосфера лета (Луг / Ночь)");
+        GtkWidget *mode_menu = gtk_menu_new();
+        gtk_menu_item_set_submenu(GTK_MENU_ITEM(item_mode), mode_menu);
+
+        GSList *smode_group = NULL;
+        const char *smode_labels[] = {
+            "☀️✨ Луг, бабочки и светлячки",
+            "🦋🌼 Солнечный луг (бабочки и одуванчики)",
+            "🌙✨ Тёплая ночь (светлячки и звёздная пыльца)"
+        };
+        for (int i = 0; i < 3; i++) {
+            GtkWidget *radio = gtk_radio_menu_item_new_with_label(smode_group, smode_labels[i]);
+            smode_group = gtk_radio_menu_item_get_group(GTK_RADIO_MENU_ITEM(radio));
+            if (i == g_config.summer_mode) {
+                gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(radio), TRUE);
+            }
+            g_signal_connect(radio, "toggled", G_CALLBACK(on_summer_mode_changed), GINT_TO_POINTER(i));
+            gtk_menu_shell_append(GTK_MENU_SHELL(mode_menu), radio);
+        }
+        gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_mode);
+
+        GtkWidget *item_tractor = gtk_menu_item_new_with_label("☀️💨 Летний вихрь (сдуть одуванчики)");
+        g_signal_connect(item_tractor, "activate", G_CALLBACK(on_call_tractor), NULL);
+        gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_tractor);
+
+        GtkWidget *item_swarm = gtk_menu_item_new_with_label("✨🦋 Приманить светлячков и бабочек");
         g_signal_connect(item_swarm, "activate", G_CALLBACK(on_summer_swarm), NULL);
         gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_swarm);
 
-        GtkWidget *item_breeze = gtk_menu_item_new_with_label("💨 Раздуть пушинки одуванчиков");
+        GtkWidget *item_bloom = gtk_menu_item_new_with_label("🌼 Вырастить цветы и одуванчики на панели");
+        g_signal_connect(item_bloom, "activate", G_CALLBACK(on_summer_bloom), NULL);
+        gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_bloom);
+
+        GtkWidget *item_breeze = gtk_menu_item_new_with_label("💨 Тёплый порыв ветра");
         g_signal_connect(item_breeze, "activate", G_CALLBACK(on_spring_breeze), NULL);
         gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_breeze);
 
-        GtkWidget *item_clear = gtk_menu_item_new_with_label("🧹 Разогнать частицы");
+        GtkWidget *item_clear = gtk_menu_item_new_with_label("🧹 Убрать цветы и траву с панели");
         g_signal_connect(item_clear, "activate", G_CALLBACK(on_clear_action), NULL);
         gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_clear);
     } else if (is_autumn) {
@@ -340,7 +391,7 @@ void tray_rebuild_menu(void) {
     const char *season_labels[] = {
         "❄️ Зима (Снегопад, сугробы, трактор)",
         "🌸 Весна (Сакура, лепестки, ростки)",
-        "☀️ Лето (Светлячки, пушинки, солнце)",
+        "☀️ Лето (Бабочки, одуванчики, светлячки, луг)",
         "🍂 Осень (Листопад, осенний ветер)"
     };
     for (int i = 0; i < 4; i++) {
@@ -357,7 +408,7 @@ void tray_rebuild_menu(void) {
     // --- 4. Density Submenu ---
     const char *density_title = "🌨️ Интенсивность снега";
     if (is_spring) density_title = "🌸 Плотность цветения сакуры";
-    else if (is_summer) density_title = "☀️ Количество светлячков и пушинок";
+    else if (is_summer) density_title = "🦋 Количество пушинок, бабочек и светлячков";
     else if (is_autumn) {
         if (g_config.autumn_rain && !g_config.autumn_leaves) {
             density_title = "🌧️ Интенсивность дождя";
@@ -392,13 +443,16 @@ void tray_rebuild_menu(void) {
     }
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_density);
 
-    // --- 5. Dock Accumulation Submenu (Winter, Spring, Autumn) ---
-    if (is_winter || is_spring || is_autumn) {
+    // --- 5. Dock Accumulation Submenu (Winter, Spring, Summer, Autumn) ---
+    if (is_winter || is_spring || is_summer || is_autumn) {
         const char *drifts_title = "🏔️ Сугробы на панели";
         const char *accum_label = "Накапливать снег на панели";
         if (is_spring) {
             drifts_title = "🌸 Оседание лепестков на панели";
             accum_label = "Оставлять лепестки и ростки на панели";
+        } else if (is_summer) {
+            drifts_title = "🌿 Луг и цветы на панели";
+            accum_label = "Выращивать луговые цветы и одуванчики";
         } else if (is_autumn) {
             drifts_title = "🍂 Опавшие листья на панели";
             accum_label = "Собирать слой листьев на панели";
@@ -414,8 +468,10 @@ void tray_rebuild_menu(void) {
         gtk_menu_shell_append(GTK_MENU_SHELL(drifts_menu), item_acc);
         g_tray_mgr.item_accumulate_snow = item_acc;
 
-        if (is_spring || is_autumn) {
-            const char *bed_label = is_spring ? "🌸 Мягкая подстилка из лепестков" : "🍂 Осенняя подстилка из листвы";
+        if (is_spring || is_summer || is_autumn) {
+            const char *bed_label = "🍂 Осенняя подстилка из листвы";
+            if (is_spring) bed_label = "🌸 Мягкая подстилка из лепестков";
+            else if (is_summer) bed_label = "🌿 Сочная травяная подстилка на панели";
             GtkWidget *item_bed = gtk_check_menu_item_new_with_label(bed_label);
             gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(item_bed), g_config.foliage_bed);
             g_signal_connect(item_bed, "toggled", G_CALLBACK(on_toggle_foliage_bed), NULL);
@@ -433,10 +489,11 @@ void tray_rebuild_menu(void) {
         gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_drifts);
     }
 
-    // --- 6. Fountain Height Submenu (Winter, Spring, Autumn) ---
-    if (is_winter || is_spring || is_autumn) {
+    // --- 6. Fountain Height Submenu (Winter, Spring, Summer, Autumn) ---
+    if (is_winter || is_spring || is_summer || is_autumn) {
         const char *fountain_title = "⛲ Высота взмаха снега (фонтан)";
         if (is_spring) fountain_title = "⛲ Высота взмаха лепестков (фонтан)";
+        else if (is_summer) fountain_title = "⛲ Высота взмаха пушинок и искр (фонтан)";
         else if (is_autumn) fountain_title = "⛲ Высота взмаха листьев (фонтан)";
 
         GtkWidget *item_fountain = gtk_menu_item_new_with_label(fountain_title);

@@ -20,6 +20,8 @@ static void print_usage(const char *prog) {
     printf("  --sweep, --gust      💨 Sweep leaves/petals from the panel with a wind vortex\n");
     printf("  --snowman            ⛄ Spawn a cute snowman on the navigation bar\n");
     printf("  --tree               🎄 Plant a decorated Christmas tree with gifts on the bar\n");
+    printf("  --bloom              🌼 Grow meadow flowers & dandelions on the bar (spring/summer)\n");
+    printf("  --swarm              ✨🦋 Summon fireflies & butterflies (summer)\n");
     printf("  --toggle             ❄️ Toggle precipitation/season effects on/off\n");
     printf("  --enable             Turn season effects on\n");
     printf("  --disable            Pause season effects (0.0%% CPU usage)\n");
@@ -30,8 +32,9 @@ static void print_usage(const char *prog) {
     printf("  --offset <N>         Set vertical bar offset (default 6 for end4pc rounded dock)\n");
     printf("  --fps <N>            Set target FPS (0: Monitor Native / VSync, 30, 40, 60)\n");
     printf("  --fountain <0-4>     Set particle flick fountain height (0:Off, 1:Low, 2:Med, 3:High, 4:Max)\n");
-    printf("  --bed <1|0|toggle>   Enable/disable organic foliage bed under petals/leaves on panel\n");
+    printf("  --bed <1|0|toggle>   Enable/disable organic foliage/meadow bed on panel\n");
     printf("  --rain <mode>        Configure autumn rain (on, off, only, both, toggle)\n");
+    printf("  --summer-mode <mode> Configure summer atmosphere (balanced/0, meadow/1, night/2)\n");
     printf("  --wind <0-3>         Set wind force (0:Calm, 1:Breeze, 2:Fresh, 3:Storm)\n");
     printf("  --speed <float>      Set fall speed factor (0.4:Zen, 0.7:Slow, 1.0:Normal, 1.4:Fast, 2.0:Storm)\n");
     printf("  -h, --help           Show this help message\n");
@@ -122,6 +125,24 @@ int main(int argc, char **argv) {
         }
         if (strcmp(arg, "--tree") == 0) {
             if (ipc_send_command("TREE", resp, sizeof(resp))) {
+                printf("%s", resp);
+                return 0;
+            } else {
+                fprintf(stderr, "Error: SSWI daemon is not running.\n");
+                return 1;
+            }
+        }
+        if (strcmp(arg, "--bloom") == 0) {
+            if (ipc_send_command("BLOOM", resp, sizeof(resp))) {
+                printf("%s", resp);
+                return 0;
+            } else {
+                fprintf(stderr, "Error: SSWI daemon is not running.\n");
+                return 1;
+            }
+        }
+        if (strcmp(arg, "--swarm") == 0) {
+            if (ipc_send_command("SWARM", resp, sizeof(resp))) {
                 printf("%s", resp);
                 return 0;
             } else {
@@ -249,6 +270,17 @@ int main(int argc, char **argv) {
         if (strcmp(arg, "--rain") == 0 && argc > 2) {
             char cmd[64];
             snprintf(cmd, sizeof(cmd), "RAIN:%s", argv[2]);
+            if (ipc_send_command(cmd, resp, sizeof(resp))) {
+                printf("%s", resp);
+                return 0;
+            } else {
+                fprintf(stderr, "Error: SSWI daemon is not running.\n");
+                return 1;
+            }
+        }
+        if (strcmp(arg, "--summer-mode") == 0 && argc > 2) {
+            char cmd[64];
+            snprintf(cmd, sizeof(cmd), "SUMMERMODE:%s", argv[2]);
             if (ipc_send_command(cmd, resp, sizeof(resp))) {
                 printf("%s", resp);
                 return 0;

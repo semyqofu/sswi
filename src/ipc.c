@@ -60,6 +60,12 @@ static void handle_client_command(int client_fd, const char *cmd) {
     } else if (strncmp(cmd, "TREE", 4) == 0) {
         layer_manager_trigger_action("tree");
         g_snprintf(response, sizeof(response), "OK: Decorated Christmas tree with gifts planted on the bar\n");
+    } else if (strncmp(cmd, "BLOOM", 5) == 0) {
+        layer_manager_trigger_action("bloom");
+        g_snprintf(response, sizeof(response), "OK: Flowers bloomed along the bar\n");
+    } else if (strncmp(cmd, "SWARM", 5) == 0) {
+        layer_manager_trigger_action("swarm");
+        g_snprintf(response, sizeof(response), "OK: Summer fireflies & butterflies summoned\n");
     } else if (strncmp(cmd, "STATUS", 6) == 0) {
         char season_disp[64];
         if (strcmp(g_config.season, "autumn") == 0) {
@@ -67,6 +73,10 @@ static void handle_client_command(int client_fd, const char *cmd) {
                 ? (g_config.autumn_leaves ? "rain+leaves" : "rain-only")
                 : "leaves-only";
             g_snprintf(season_disp, sizeof(season_disp), "%s (%s)", g_config.season, autumn_mode);
+        } else if (strcmp(g_config.season, "summer") == 0) {
+            const char *sm_str = (g_config.summer_mode == 1) ? "meadow"
+                               : ((g_config.summer_mode == 2) ? "night" : "balanced");
+            g_snprintf(season_disp, sizeof(season_disp), "%s (%s)", g_config.season, sm_str);
         } else {
             g_strlcpy(season_disp, g_config.season, sizeof(season_disp));
         }
@@ -101,6 +111,19 @@ static void handle_client_command(int client_fd, const char *cmd) {
         g_snprintf(response, sizeof(response), "OK: Autumn weather -> rain=%s, leaves=%s\n",
                    g_config.autumn_rain ? "on" : "off",
                    g_config.autumn_leaves ? "on" : "off");
+    } else if (strncmp(cmd, "SUMMERMODE:", 11) == 0) {
+        const char *val = cmd + 11;
+        while (*val == ' ') val++;
+        if (g_ascii_strcasecmp(val, "meadow") == 0 || strcmp(val, "1") == 0) {
+            g_config.summer_mode = 1;
+        } else if (g_ascii_strcasecmp(val, "night") == 0 || strcmp(val, "2") == 0) {
+            g_config.summer_mode = 2;
+        } else {
+            g_config.summer_mode = 0;
+        }
+        config_save(&g_config);
+        tray_rebuild_menu();
+        g_snprintf(response, sizeof(response), "OK: Summer atmosphere mode -> %d\n", g_config.summer_mode);
     } else if (strncmp(cmd, "BED:", 4) == 0) {
         const char *val = cmd + 4;
         while (*val == ' ') val++;

@@ -23,6 +23,7 @@ typedef struct {
     bool foliage_bed;         // Organic bed / mat on panel for spring petals & autumn leaves
     bool autumn_rain;         // Enable rain streaks & splashes in autumn
     bool autumn_leaves;       // Enable falling leaves in autumn
+    int summer_mode;          // 0: Balanced (meadow + fireflies), 1: Sunny Meadow (butterflies + dandelions), 2: Warm Night (fireflies + glow)
 } AppConfig;
 
 extern AppConfig g_config;

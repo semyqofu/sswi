@@ -73,6 +73,7 @@ void config_set_defaults(AppConfig *cfg) {
     cfg->foliage_bed = true; // Default to having a soft organic bed under petals/leaves on dock
     cfg->autumn_rain = false;
     cfg->autumn_leaves = true;
+    cfg->summer_mode = 0; // 0: Balanced (meadow + fireflies)
 }
 
 bool config_load(AppConfig *cfg) {
@@ -141,6 +142,10 @@ bool config_load(AppConfig *cfg) {
         if (!cfg->autumn_rain && !cfg->autumn_leaves) {
             cfg->autumn_leaves = true;
         }
+        if (g_key_file_has_key(kf, grp, "summer_mode", NULL)) {
+            cfg->summer_mode = g_key_file_get_integer(kf, grp, "summer_mode", NULL);
+            if (cfg->summer_mode < 0 || cfg->summer_mode > 2) cfg->summer_mode = 0;
+        }
     }
 
     g_key_file_free(kf);
@@ -175,6 +180,7 @@ bool config_save(const AppConfig *cfg) {
     g_key_file_set_boolean(kf, grp, "foliage_bed", cfg->foliage_bed);
     g_key_file_set_boolean(kf, grp, "autumn_rain", cfg->autumn_rain);
     g_key_file_set_boolean(kf, grp, "autumn_leaves", cfg->autumn_leaves);
+    g_key_file_set_integer(kf, grp, "summer_mode", cfg->summer_mode);
 
     GError *error = NULL;
     if (!g_key_file_save_to_file(kf, path, &error)) {

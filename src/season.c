@@ -127,7 +127,7 @@ static void sample_bezier_wind_path(double *ox, double *oy, int n,
     }
 }
 
-void season_render_wind_gust(cairo_t *cr, float sweep_x, float bar_y, float phase, float dir, bool is_spring) {
+void season_render_wind_gust_themed(cairo_t *cr, float sweep_x, float bar_y, float phase, float dir, int theme) {
     cairo_save(cr);
     cairo_translate(cr, (double)sweep_x, (double)bar_y);
     if (dir < 0.0f) {
@@ -136,14 +136,19 @@ void season_render_wind_gust(cairo_t *cr, float sweep_x, float bar_y, float phas
 
     double ph = (double)phase;
 
-    // Color theme palette for Spring (sakura breeze mist) vs Autumn (golden warm gale)
-    double mist_r = is_spring ? 0.94 : 1.00;
-    double mist_g = is_spring ? 0.97 : 0.92;
-    double mist_b = is_spring ? 1.00 : 0.74;
-
-    double tint_r = is_spring ? 1.00 : 1.00;
-    double tint_g = is_spring ? 0.78 : 0.68;
-    double tint_b = is_spring ? 0.89 : 0.28;
+    // Color theme palette:
+    // 0: Spring (sakura breeze mist)
+    // 1: Autumn (golden warm gale)
+    // 2: Summer (sunlit meadow breeze: warm honey mist + fresh mint/gold tint)
+    double mist_r = 0.94, mist_g = 0.97, mist_b = 1.00;
+    double tint_r = 1.00, tint_g = 0.78, tint_b = 0.89;
+    if (theme == SSWI_GUST_AUTUMN) {
+        mist_r = 1.00; mist_g = 0.92; mist_b = 0.74;
+        tint_r = 1.00; tint_g = 0.68; tint_b = 0.28;
+    } else if (theme == SSWI_GUST_SUMMER) {
+        mist_r = 0.96; mist_g = 1.00; mist_b = 0.84;
+        tint_r = 0.98; tint_g = 0.86; tint_b = 0.34;
+    }
 
     // 1. Volumetric Atmospheric Air-Wave Envelope (soft stretched radial mist clouds)
     cairo_save(cr);
@@ -266,7 +271,7 @@ void season_render_wind_gust(cairo_t *cr, float sweep_x, float bar_y, float phas
             double sc = 0.75 + 0.35 * cos(ph * 2.2 + m);
             cairo_scale(cr, 1.0, fabs(sc) < 0.25 ? 0.25 : sc);
 
-            if (is_spring) {
+            if (theme == SSWI_GUST_SPRING) {
                 // Miniature curved sakura petal
                 cairo_move_to(cr, 0.0, 3.0);
                 cairo_curve_to(cr, -2.8, 1.5, -3.2, -1.5, -1.2, -3.5);
@@ -275,6 +280,37 @@ void season_render_wind_gust(cairo_t *cr, float sweep_x, float bar_y, float phas
                 cairo_curve_to(cr, 3.2, -1.5, 2.8, 1.5, 0.0, 3.0);
                 cairo_close_path(cr);
                 cairo_set_source_rgba(cr, 1.0, 0.76, 0.87, 0.85);
+                cairo_fill(cr);
+            } else if (theme == SSWI_GUST_SUMMER) {
+                if (m % 4 == 1) {
+                    // Miniature dandelion parachute seed
+                    cairo_set_source_rgba(cr, 1.0, 0.99, 0.92, 0.90);
+                    cairo_set_line_width(cr, 0.75);
+                    cairo_move_to(cr, 0.0, 3.5);
+                    cairo_line_to(cr, 0.0, -0.5);
+                    cairo_move_to(cr, 0.0, -0.5);
+                    cairo_line_to(cr, -3.0, -3.2);
+                    cairo_move_to(cr, 0.0, -0.5);
+                    cairo_line_to(cr, 0.0, -3.8);
+                    cairo_move_to(cr, 0.0, -0.5);
+                    cairo_line_to(cr, 3.0, -3.2);
+                    cairo_stroke(cr);
+                    cairo_set_source_rgba(cr, 0.88, 0.74, 0.42, 0.95);
+                    cairo_arc(cr, 0.0, 3.6, 0.9, 0.0, 2.0 * M_PI);
+                    cairo_fill(cr);
+                } else {
+                    // Crisp green grass blade / white daisy petal
+                    cairo_move_to(cr, -4.5, 0.0);
+                    cairo_curve_to(cr, -1.0, -2.2, 2.0, -1.8, 4.5, 0.2);
+                    cairo_curve_to(cr, 1.5, 1.6, -1.5, 1.4, -4.5, 0.0);
+                    cairo_close_path(cr);
+                    if (m % 4 == 3) {
+                        cairo_set_source_rgba(cr, 1.0, 0.98, 0.88, 0.88);
+                    } else {
+                        cairo_set_source_rgba(cr, 0.56, 0.90, 0.36, 0.85);
+                    }
+                    cairo_fill(cr);
+                }
             } else {
                 // Miniature curved autumn leaf shard
                 cairo_move_to(cr, -4.2, 0.2);
@@ -286,13 +322,17 @@ void season_render_wind_gust(cairo_t *cr, float sweep_x, float bar_y, float phas
                 } else {
                     cairo_set_source_rgba(cr, 0.98, 0.72, 0.16, 0.85);
                 }
+                cairo_fill(cr);
             }
-            cairo_fill(cr);
             cairo_restore(cr);
         }
     }
 
     cairo_restore(cr);
+}
+
+void season_render_wind_gust(cairo_t *cr, float sweep_x, float bar_y, float phase, float dir, bool is_spring) {
+    season_render_wind_gust_themed(cr, sweep_x, bar_y, phase, dir, is_spring ? SSWI_GUST_SPRING : SSWI_GUST_AUTUMN);
 }
 
 void season_render_foliage_bed_tile(cairo_t *cr, const float *bar_heights, int bar_len,
