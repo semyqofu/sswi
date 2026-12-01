@@ -1483,32 +1483,51 @@ static void winter_render(SeasonInstance *inst, cairo_t *cr) {
         }
 
         if (max_h > 0.5f) {
-            float base_y = bar_y + 8.0f;
-            if (base_y > (float)inst->height) base_y = (float)inst->height;
+            float max_base_off = fminf(8.0f, (float)inst->height - bar_y);
+            if (max_base_off < 0.0f) max_base_off = 0.0f;
+            float base_y = bar_y + max_base_off;
 
             cairo_pattern_t *grad = cairo_pattern_create_linear(0, bar_y - st->max_snow_height, 0, base_y);
             cairo_pattern_add_color_stop_rgba(grad, 0.0, 1.0, 1.0, 1.0, 0.98);    // Pure white crest
             cairo_pattern_add_color_stop_rgba(grad, 0.65, 0.92, 0.96, 1.0, 0.95); // Subtle ice-blue
             cairo_pattern_add_color_stop_rgba(grad, 1.0, 0.80, 0.88, 0.98, 0.92); // Shadow base
 
-            // Snow mound polygon
-            cairo_move_to(cr, 0, (double)base_y);
+            // Snow mound polygon with zero thickness over bare cleared segments
+            cairo_new_path(cr);
+            cairo_move_to(cr, 0.0, (double)bar_y);
             for (int x = 0; x < width; x += 4) {
                 float h = st->bar_snow[x];
-                cairo_line_to(cr, (double)x, (double)(bar_y - h));
+                float top_y = (h > 0.2f) ? (bar_y - h) : bar_y;
+                cairo_line_to(cr, (double)x, (double)top_y);
             }
-            cairo_line_to(cr, (double)width, (double)(bar_y - st->bar_snow[width - 1]));
-            cairo_line_to(cr, (double)width, (double)base_y);
+            float h_end = st->bar_snow[width - 1];
+            cairo_line_to(cr, (double)width, (double)((h_end > 0.2f) ? (bar_y - h_end) : bar_y));
+            for (int x = ((width - 1) / 4) * 4; x >= 0; x -= 4) {
+                float h = st->bar_snow[x];
+                float b_off = (h > 0.2f) ? fminf(max_base_off, h * 2.2f) : 0.0f;
+                cairo_line_to(cr, (double)x, (double)(bar_y + b_off));
+            }
             cairo_close_path(cr);
 
             cairo_set_source(cr, grad);
             cairo_fill(cr);
             cairo_pattern_destroy(grad);
 
-            // Bright white crest highlight curve
-            cairo_move_to(cr, 0, (double)(bar_y - st->bar_snow[0]));
-            for (int x = 4; x < width; x += 4) {
-                cairo_line_to(cr, (double)x, (double)(bar_y - st->bar_snow[x]));
+            // Bright white crest highlight curve ONLY where snowdrift actually exists
+            bool drawing_seg = false;
+            cairo_new_path(cr);
+            for (int x = 0; x < width; x += 4) {
+                float h = st->bar_snow[x];
+                if (h > 0.35f) {
+                    if (!drawing_seg) {
+                        cairo_move_to(cr, (double)x, (double)(bar_y - h));
+                        drawing_seg = true;
+                    } else {
+                        cairo_line_to(cr, (double)x, (double)(bar_y - h));
+                    }
+                } else {
+                    drawing_seg = false;
+                }
             }
             cairo_set_source_rgba(cr, 1.0, 1.0, 1.0, 0.95);
             cairo_set_line_width(cr, 1.8);
@@ -1759,29 +1778,50 @@ static void winter_on_pointer_release(SeasonInstance *inst, float x, float y, gu
     bool is_flick_up = (dy <= -16.0f) || (st->drag_vel_y < -160.0f) || (st->drag_max_y - y > 18.0f);
 
     if (is_flick_up) {
-        // Action A: Upward Snow Splash / Fountain!
+        if (cfg->fountain_height == 0) {
+            if (st->drag_snow_gathered > 0.0f && (int)x >= 0 && (int)x < inst->width) {
+                st->bar_snow[(int)x] += st->drag_snow_gathered;
+            }
+            st->drag_snow_gathered = 0.0f;
+            return;
+        }
+
+        // Action A: Upward Snow Splash / Fountain (ONLY where actual snow exists!)
         float min_x = st->drag_min_x - 18.0f;
         float max_x = st->drag_max_x + 18.0f;
         if (min_x < 0.0f) min_x = 0.0f;
         if (max_x > (float)inst->width) max_x = (float)inst->width;
 
-        // Clear remaining snow in launched region
         int ix0 = (int)min_x;
         int ix1 = (int)max_x;
+        float snow_in_zone = 0.0f;
+        float peak_snow = 0.0f;
         for (int cx = ix0; cx <= ix1; cx++) {
             if (cx >= 0 && cx < inst->width) {
-                st->drag_snow_gathered += st->bar_snow[cx] * 0.5f;
+                snow_in_zone += st->bar_snow[cx] * 0.5f;
+                if (st->bar_snow[cx] > peak_snow) peak_snow = st->bar_snow[cx];
+            }
+        }
+
+        float total_snow = st->drag_snow_gathered + snow_in_zone;
+        if (total_snow < 4.0f || (peak_snow < 0.8f && st->drag_snow_gathered < 3.0f)) {
+            if (st->drag_snow_gathered > 0.0f && (int)x >= 0 && (int)x < inst->width) {
+                st->bar_snow[(int)x] += st->drag_snow_gathered;
+            }
+            st->drag_snow_gathered = 0.0f;
+            return;
+        }
+
+        // Clear snowdrift in launched region
+        for (int cx = ix0; cx <= ix1; cx++) {
+            if (cx >= 0 && cx < inst->width) {
                 st->bar_snow[cx] = fmaxf(0.0f, st->bar_snow[cx] - 16.0f);
             }
         }
 
-        int n_particles = 35 + (int)(st->drag_snow_gathered * 0.7f);
+        int n_particles = (int)(total_snow * 0.85f);
+        if (n_particles < 12) n_particles = 12;
         if (n_particles > 100) n_particles = 100;
-
-        if (cfg->fountain_height == 0) {
-            st->drag_snow_gathered = 0.0f;
-            return;
-        }
 
         // Speed multiplier based on cfg->fountain_height
         float height_mult = 0.95f;
