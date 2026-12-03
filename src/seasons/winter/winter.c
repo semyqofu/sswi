@@ -108,7 +108,7 @@ static SeasonInstance* winter_create(int width, int height, float bar_y, int bar
     st->bar_snow_len = width;
     st->bar_snow = (float*)g_malloc0(sizeof(float) * width);
     st->bar_snow_temp = (float*)g_malloc0(sizeof(float) * width);
-    st->max_snow_height = 28.0f;
+    st->max_snow_height = (g_config.snow_max_height >= 6.0f) ? g_config.snow_max_height : 26.0f;
     st->tractor_speed = 210.0f;
 
     // Pre-render 3 crisp cached snowflake sprites for ultra-fast compositing
@@ -199,6 +199,7 @@ static void winter_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
 
     if (dt > 0.1) dt = 0.1; // clamp delta time for stability
     st->elapsed_time += (float)dt;
+    st->max_snow_height = (cfg->snow_max_height >= 6.0f) ? cfg->snow_max_height : 26.0f;
 
     // Smoothly animate bar_y towards target_bar_y (glide to bottom in fullscreen, back up in windowed)
     if (fabsf(inst->bar_y - inst->target_bar_y) > 0.2f) {
@@ -289,10 +290,14 @@ static void winter_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
                 }
             }
 
-            // Gentle slow melting (only if snow is visible)
+            // Gentle slow melting (plus smooth settle down if snow_max_height was lowered at runtime)
             float melt = cfg->snow_melt_rate * 0.06f;
+            float settle_excess = 24.0f * 0.06f;
             for (int x = 0; x < width; x++) {
-                if (st->bar_snow[x] > 0.0f) {
+                if (st->bar_snow[x] > st->max_snow_height) {
+                    st->bar_snow[x] -= settle_excess;
+                    if (st->bar_snow[x] < st->max_snow_height) st->bar_snow[x] = st->max_snow_height;
+                } else if (st->bar_snow[x] > 0.0f) {
                     st->bar_snow[x] -= melt;
                     if (st->bar_snow[x] < 0.0f) st->bar_snow[x] = 0.0f;
                 }

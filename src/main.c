@@ -32,6 +32,7 @@ static void print_usage(const char *prog) {
     printf("  --offset <N>         Set vertical bar offset (default 6 for end4pc rounded dock)\n");
     printf("  --fps <N>            Set target FPS (0: Monitor Native / VSync, 30, 40, 60)\n");
     printf("  --fountain <0-4>     Set particle flick fountain height (0:Off, 1:Low, 2:Med, 3:High, 4:Max)\n");
+    printf("  --max-snow <px>      Set maximum snow drift height in pixels (6-150)\n");
     printf("  --bed <1|0|toggle>   Enable/disable organic foliage/meadow bed on panel\n");
     printf("  --rain <mode>        Configure autumn rain (on, off, only, both, toggle)\n");
     printf("  --summer-mode <mode> Configure summer atmosphere (balanced/0, meadow/1, night/2)\n");
@@ -204,6 +205,17 @@ int main(int argc, char **argv) {
         if (strcmp(arg, "--fountain") == 0 && argc > 2) {
             char cmd[64];
             snprintf(cmd, sizeof(cmd), "FOUNTAIN:%s", argv[2]);
+            if (ipc_send_command(cmd, resp, sizeof(resp))) {
+                printf("%s", resp);
+                return 0;
+            } else {
+                fprintf(stderr, "Error: SSWI daemon is not running.\n");
+                return 1;
+            }
+        }
+        if ((strcmp(arg, "--max-snow") == 0 || strcmp(arg, "--snow-height") == 0) && argc > 2) {
+            char cmd[64];
+            snprintf(cmd, sizeof(cmd), "MAXSNOW:%s", argv[2]);
             if (ipc_send_command(cmd, resp, sizeof(resp))) {
                 printf("%s", resp);
                 return 0;

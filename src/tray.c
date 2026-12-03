@@ -137,6 +137,20 @@ static void on_toggle_auto_tractor(GtkCheckMenuItem *item, gpointer user_data) {
     SSWI_LOG("Auto-tractor: %s", g_config.auto_tractor ? "ON" : "OFF");
 }
 
+static void on_snow_max_height_changed(GtkRadioMenuItem *item, gpointer user_data) {
+    if (!gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(item))) return;
+    int max_h = GPOINTER_TO_INT(user_data);
+    if (max_h < 6) max_h = 6;
+    if (max_h > 150) max_h = 150;
+    if ((int)roundf(g_config.snow_max_height) == max_h) return;
+    g_config.snow_max_height = (float)max_h;
+    g_config.auto_tractor_thresh = fmaxf(4.0f, roundf((float)max_h * 0.70f));
+    config_save(&g_config);
+    SSWI_LOG("Max snow drift height set to: %d px (auto-tractor thresh: %.0f px)",
+             max_h, g_config.auto_tractor_thresh);
+    g_idle_add(tray_rebuild_idle_cb, NULL);
+}
+
 static void on_fps_changed(GtkRadioMenuItem *item, gpointer user_data) {
     if (!gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(item))) return;
     int fps_val = GPOINTER_TO_INT(user_data);
@@ -484,6 +498,44 @@ void tray_rebuild_menu(void) {
             g_signal_connect(item_auto_tr, "toggled", G_CALLBACK(on_toggle_auto_tractor), NULL);
             gtk_menu_shell_append(GTK_MENU_SHELL(drifts_menu), item_auto_tr);
             g_tray_mgr.item_auto_tractor = item_auto_tr;
+
+            int cur_snow_h = (int)roundf(g_config.snow_max_height);
+            char max_h_title[96];
+            g_snprintf(max_h_title, sizeof(max_h_title), "📏 Макс. высота сугробов (%d px)", cur_snow_h);
+            GtkWidget *item_max_h = gtk_menu_item_new_with_label(max_h_title);
+            GtkWidget *max_h_menu = gtk_menu_new();
+            gtk_menu_item_set_submenu(GTK_MENU_ITEM(item_max_h), max_h_menu);
+
+            GSList *snow_h_group = NULL;
+            const int snow_h_opts[] = {12, 20, 26, 38, 55, 80};
+            const char *snow_h_labels[] = {
+                "12 px (Низкие сугробы)",
+                "20 px (Небольшие сугробы)",
+                "26 px (Стандартные, По умолчанию)",
+                "38 px (Высокие сугробы)",
+                "55 px (Глубокие сугробы)",
+                "80 px (Гигантские завалы)"
+            };
+            bool matched_preset = false;
+            for (int i = 0; i < 6; i++) {
+                GtkWidget *radio = gtk_radio_menu_item_new_with_label(snow_h_group, snow_h_labels[i]);
+                snow_h_group = gtk_radio_menu_item_get_group(GTK_RADIO_MENU_ITEM(radio));
+                if (fabsf(g_config.snow_max_height - (float)snow_h_opts[i]) < 0.5f) {
+                    gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(radio), TRUE);
+                    matched_preset = true;
+                }
+                g_signal_connect(radio, "toggled", G_CALLBACK(on_snow_max_height_changed), GINT_TO_POINTER(snow_h_opts[i]));
+                gtk_menu_shell_append(GTK_MENU_SHELL(max_h_menu), radio);
+            }
+            if (!matched_preset) {
+                char custom_label[64];
+                g_snprintf(custom_label, sizeof(custom_label), "%d px (Из конфига)", cur_snow_h);
+                GtkWidget *radio = gtk_radio_menu_item_new_with_label(snow_h_group, custom_label);
+                gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(radio), TRUE);
+                g_signal_connect(radio, "toggled", G_CALLBACK(on_snow_max_height_changed), GINT_TO_POINTER(cur_snow_h));
+                gtk_menu_shell_append(GTK_MENU_SHELL(max_h_menu), radio);
+            }
+            gtk_menu_shell_append(GTK_MENU_SHELL(drifts_menu), item_max_h);
         }
 
         gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_drifts);

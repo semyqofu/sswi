@@ -185,6 +185,15 @@ static void handle_client_command(int client_fd, const char *cmd) {
         g_config.fountain_height = fh;
         config_save(&g_config);
         g_snprintf(response, sizeof(response), "OK: Fountain flight height set to level %d\n", fh);
+    } else if (strncmp(cmd, "MAXSNOW:", 8) == 0) {
+        float mh = parse_float_safe(cmd + 8);
+        if (mh < 6.0f) mh = 6.0f;
+        if (mh > 150.0f) mh = 150.0f;
+        g_config.snow_max_height = mh;
+        g_config.auto_tractor_thresh = fmaxf(4.0f, roundf(mh * 0.70f));
+        config_save(&g_config);
+        tray_rebuild_menu();
+        g_snprintf(response, sizeof(response), "OK: Max snow drift height set to %.0f px\n", mh);
     } else if (strncmp(cmd, "SEASON:", 7) == 0) {
         char season_name[32] = {0};
         int slen = 0;
