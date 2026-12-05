@@ -93,6 +93,17 @@ static void emit_smoke_particle(WinterState *st, float x, float y) {
 
 static cairo_surface_t* create_tractor_body_sprite(void);
 static cairo_surface_t* create_tractor_wheel_sprite(double outer_r, double rim_r, double hub_r, int lugs);
+static cairo_surface_t* create_firework_rocket_sprite(void);
+static cairo_surface_t* create_fw_spark_sprite(int color_idx);
+
+static const float FW_PALETTE_RGB[6][3] = {
+    {1.00f, 0.86f, 0.24f}, // 0: Gold
+    {0.22f, 0.96f, 0.40f}, // 1: Green
+    {1.00f, 0.22f, 0.22f}, // 2: Red
+    {0.24f, 0.68f, 1.00f}, // 3: Blue
+    {1.00f, 0.34f, 0.78f}, // 4: Pink
+    {1.00f, 0.72f, 0.22f}  // 5: Rocket exhaust flame
+};
 
 static SeasonInstance* winter_create(int width, int height, float bar_y, int bar_h) {
     SeasonInstance *inst = (SeasonInstance*)g_malloc0(sizeof(SeasonInstance));
@@ -162,6 +173,12 @@ static SeasonInstance* winter_create(int width, int height, float bar_y, int bar
             cairo_fill(scr);
         }
         cairo_destroy(scr);
+    }
+
+    // Pre-render detailed red-and-white New Year firework rocket & spark sprites
+    st->firework_rocket_sprite = create_firework_rocket_sprite();
+    for (int c = 0; c < 6; c++) {
+        st->fw_spark_sprites[c] = create_fw_spark_sprite(c);
     }
 
     for (int i = 0; i < MAX_FLAKES; i++) {
@@ -481,6 +498,243 @@ static void winter_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
                 tr->wobble += tr->wobble_vel * (float)dt;
             }
         }
+    }
+
+    // 8. Update New Year Firework Rockets (idle, ignition, supersonic climb, and burst)
+    for (int i = 0; i < MAX_FIREWORKS; i++) {
+        FireworkRocket *fw = &st->fireworks[i];
+        if (!fw->active) continue;
+
+        if (fw->phase == FW_IDLE) {
+            fw->y = bar_y;
+            if (fw->grow_progress < 1.0f) {
+                fw->grow_progress += (float)dt * 2.2f;
+                if (fw->grow_progress > 1.0f) fw->grow_progress = 1.0f;
+            }
+            fw->fuse_phase += (float)dt * 7.5f;
+            if (fabsf(fw->wobble) > 0.001f || fabsf(fw->wobble_vel) > 0.01f) {
+                float acc = -42.0f * fw->wobble - 6.8f * fw->wobble_vel;
+                fw->wobble_vel += acc * (float)dt;
+                fw->wobble += fw->wobble_vel * (float)dt;
+            }
+        } else if (fw->phase == FW_IGNITING) {
+            fw->y = bar_y;
+            fw->ignite_timer -= (float)dt;
+            fw->fuse_phase += (float)dt * 28.0f;
+            fw->wobble = sinf(fw->fuse_phase * 2.4f) * 0.07f;
+
+            // Emit sizzling fuse sparks at nozzle base
+            if (sswi_randf(0.0f, 1.0f) < 0.75f) {
+                int sidx = st->fw_spark_head;
+                st->fw_spark_head = (st->fw_spark_head + 1) % MAX_FIREWORK_SPARKS;
+                FireworkSpark *sp = &st->fw_sparks[sidx];
+                sp->active = true;
+                sp->x = fw->x + sswi_randf(-3.0f, 3.0f);
+                sp->y = bar_y - 12.0f;
+                sp->prev_x = sp->x; sp->prev_y = sp->y;
+                sp->tail_x = sp->x; sp->tail_y = sp->y;
+                sp->vx = sswi_randf(-65.0f, 65.0f);
+                sp->vy = -sswi_randf(20.0f, 75.0f);
+                sp->gravity = 240.0f;
+                sp->drag = 2.0f;
+                sp->size = sswi_randf(0.65f, 1.15f);
+                sp->max_life = sswi_randf(0.18f, 0.34f);
+                sp->life = sp->max_life;
+                sp->alpha = 1.0f;
+                sp->color_idx = 5;
+                sp->glitter = true;
+                sp->glitter_phase = sswi_randf(0.0f, 6.28f);
+            }
+
+            if (fw->ignite_timer <= 0.0f) {
+                fw->phase = FW_FLYING;
+                fw->vy = -270.0f;
+                fw->vx = sswi_randf(-20.0f, 20.0f) + cfg->wind * 12.0f;
+                fw->trail_timer = 0.0f;
+                fw->wobble = 0.0f;
+                fw->wobble_vel = 0.0f;
+                for (int k = 0; k < 14; k++) {
+                    int sidx = st->fw_spark_head;
+                    st->fw_spark_head = (st->fw_spark_head + 1) % MAX_FIREWORK_SPARKS;
+                    FireworkSpark *sp = &st->fw_sparks[sidx];
+                    sp->active = true;
+                    sp->x = fw->x + sswi_randf(-4.0f, 4.0f);
+                    sp->y = bar_y - 8.0f;
+                    sp->prev_x = sp->x; sp->prev_y = sp->y;
+                    sp->tail_x = sp->x; sp->tail_y = sp->y;
+                    float ang = (float)(M_PI * sswi_randf(0.15, 0.85));
+                    float pwr = sswi_randf(60.0f, 160.0f);
+                    sp->vx = cosf(ang) * pwr * (k % 2 == 0 ? 1.0f : -1.0f);
+                    sp->vy = -sinf(ang) * pwr * 0.55f;
+                    sp->gravity = 280.0f;
+                    sp->drag = 2.5f;
+                    sp->size = sswi_randf(0.8f, 1.4f);
+                    sp->max_life = sswi_randf(0.28f, 0.52f);
+                    sp->life = sp->max_life;
+                    sp->alpha = 1.0f;
+                    sp->color_idx = 5;
+                    sp->glitter = false;
+                    sp->glitter_phase = 0.0f;
+                }
+            }
+        } else if (fw->phase == FW_FLYING) {
+            fw->vy -= 980.0f * (float)dt;
+            if (fw->vy < -880.0f) fw->vy = -880.0f;
+            fw->vx += (sinf(st->elapsed_time * 11.0f + (float)i * 1.9f) * 35.0f + cfg->wind * 12.0f) * (float)dt;
+
+            fw->x += fw->vx * (float)dt;
+            fw->y += fw->vy * (float)dt;
+            fw->angle = atan2f(fw->vx, -fw->vy) * 0.65f;
+
+            // Exhaust jet sparks and puff of smoke behind climbing rocket
+            fw->trail_timer += (float)dt;
+            while (fw->trail_timer >= 0.010f) {
+                fw->trail_timer -= 0.010f;
+                float noz_x = fw->x - sinf(fw->angle) * 14.0f;
+                float noz_y = fw->y - 14.0f + cosf(fw->angle) * 2.0f;
+                for (int t = 0; t < 2; t++) {
+                    int sidx = st->fw_spark_head;
+                    st->fw_spark_head = (st->fw_spark_head + 1) % MAX_FIREWORK_SPARKS;
+                    FireworkSpark *sp = &st->fw_sparks[sidx];
+                    sp->active = true;
+                    sp->x = noz_x + sswi_randf(-2.5f, 2.5f);
+                    sp->y = noz_y + sswi_randf(-2.0f, 3.0f);
+                    sp->prev_x = sp->x; sp->prev_y = sp->y;
+                    sp->tail_x = sp->x; sp->tail_y = sp->y;
+                    sp->vx = fw->vx * 0.15f + sswi_randf(-32.0f, 32.0f);
+                    sp->vy = sswi_randf(80.0f, 175.0f);
+                    sp->gravity = 220.0f;
+                    sp->drag = 2.4f;
+                    sp->size = sswi_randf(0.70f, 1.30f);
+                    sp->max_life = sswi_randf(0.22f, 0.42f);
+                    sp->life = sp->max_life;
+                    sp->alpha = 0.96f;
+                    sp->color_idx = 5;
+                    sp->glitter = (t == 1);
+                    sp->glitter_phase = sswi_randf(0.0f, 6.28f);
+                }
+                if (sswi_randf(0.0f, 1.0f) < 0.25f) {
+                    emit_smoke_particle(st, noz_x, noz_y + 4.0f);
+                }
+            }
+
+            // Detonate at configured altitude!
+            if (fw->y <= fw->target_explode_y || fw->y < 45.0f) {
+                float ex = fw->x;
+                float ey = fw->y - 24.0f;
+                if (ey < 35.0f) ey = 35.0f;
+                int col = fw->burst_color_idx;
+                if (col < 0 || col > 4) col = rand() % 5;
+
+                // Flash burst halo
+                int bidx = st->fw_burst_head;
+                st->fw_burst_head = (st->fw_burst_head + 1) % MAX_FIREWORK_BURSTS;
+                FireworkBurst *fb = &st->fw_bursts[bidx];
+                fb->active = true;
+                fb->x = ex;
+                fb->y = ey;
+                fb->max_radius = sswi_randf(95.0f, 128.0f);
+                fb->max_life = 0.45f;
+                fb->life = fb->max_life;
+                fb->color_idx = col;
+
+                // Outer chrysanthemum sphere (~72 bright trailing streamers)
+                for (int s = 0; s < 72; s++) {
+                    int sidx = st->fw_spark_head;
+                    st->fw_spark_head = (st->fw_spark_head + 1) % MAX_FIREWORK_SPARKS;
+                    FireworkSpark *sp = &st->fw_sparks[sidx];
+                    float ang = ((float)s / 72.0f) * (float)(2.0 * M_PI) + sswi_randf(-0.035f, 0.035f);
+                    float shell_r = sswi_randf(0.84f, 1.08f);
+                    float spd = 300.0f * shell_r;
+
+                    sp->active = true;
+                    sp->x = ex;
+                    sp->y = ey;
+                    sp->prev_x = ex; sp->prev_y = ey;
+                    sp->tail_x = ex; sp->tail_y = ey;
+                    sp->vx = cosf(ang) * spd + cfg->wind * 14.0f;
+                    sp->vy = sinf(ang) * spd * 0.92f - 22.0f;
+                    sp->gravity = 110.0f;
+                    sp->drag = 2.05f;
+                    sp->size = sswi_randf(1.10f, 1.65f);
+                    sp->max_life = sswi_randf(1.25f, 1.85f);
+                    sp->life = sp->max_life;
+                    sp->alpha = 1.0f;
+                    sp->color_idx = col;
+                    sp->glitter = true;
+                    sp->glitter_phase = sswi_randf(0.0f, 6.28f);
+                }
+
+                // Inner radiant crown & twinkling stars (~32 sparks)
+                for (int s = 0; s < 32; s++) {
+                    int sidx = st->fw_spark_head;
+                    st->fw_spark_head = (st->fw_spark_head + 1) % MAX_FIREWORK_SPARKS;
+                    FireworkSpark *sp = &st->fw_sparks[sidx];
+                    float ang = sswi_randf(0.0f, (float)(2.0 * M_PI));
+                    float spd = sswi_randf(85.0f, 195.0f);
+
+                    sp->active = true;
+                    sp->x = ex;
+                    sp->y = ey;
+                    sp->prev_x = ex; sp->prev_y = ey;
+                    sp->tail_x = ex; sp->tail_y = ey;
+                    sp->vx = cosf(ang) * spd;
+                    sp->vy = sinf(ang) * spd - 12.0f;
+                    sp->gravity = 92.0f;
+                    sp->drag = 2.35f;
+                    sp->size = sswi_randf(0.90f, 1.35f);
+                    sp->max_life = sswi_randf(1.00f, 1.55f);
+                    sp->life = sp->max_life;
+                    sp->alpha = 1.0f;
+                    sp->color_idx = (s % 5 == 0) ? 0 : col; // Subtle gold accents inside burst
+                    sp->glitter = true;
+                    sp->glitter_phase = sswi_randf(0.0f, 6.28f);
+                }
+
+                fw->active = false;
+                SSWI_LOG("New Year firework exploded at (%.0f, %.0f) with color #%d!", ex, ey, col);
+            }
+        }
+    }
+
+    // 9. Update Firework Flash Bursts & Sparks
+    for (int i = 0; i < MAX_FIREWORK_BURSTS; i++) {
+        FireworkBurst *fb = &st->fw_bursts[i];
+        if (!fb->active) continue;
+        fb->life -= (float)dt;
+        if (fb->life <= 0.0f) fb->active = false;
+    }
+
+    float fw_fdt = (float)dt;
+    for (int i = 0; i < MAX_FIREWORK_SPARKS; i++) {
+        FireworkSpark *sp = &st->fw_sparks[i];
+        if (!sp->active) continue;
+
+        sp->life -= fw_fdt;
+        if (sp->life <= 0.0f) {
+            sp->active = false;
+            continue;
+        }
+
+        sp->prev_x = sp->x;
+        sp->prev_y = sp->y;
+
+        float drag_k = expf(-sp->drag * fw_fdt);
+        sp->vx = sp->vx * drag_k + cfg->wind * 18.0f * fw_fdt;
+        sp->vy = sp->vy * drag_k + sp->gravity * fw_fdt;
+        sp->x += sp->vx * fw_fdt;
+        sp->y += sp->vy * fw_fdt;
+
+        sp->tail_x = sp->x - sp->vx * 0.052f;
+        sp->tail_y = sp->y - sp->vy * 0.052f;
+
+        float frac = sp->life / sp->max_life;
+        float base_a = (frac > 0.35f) ? 1.0f : (frac / 0.35f);
+        if (sp->glitter && frac < 0.50f) {
+            sp->glitter_phase += fw_fdt * 34.0f;
+            base_a *= (0.45f + 0.55f * (0.5f + 0.5f * sinf(sp->glitter_phase)));
+        }
+        sp->alpha = base_a;
     }
 }
 
@@ -1456,6 +1710,330 @@ static void draw_christmas_tree(cairo_t *cr, const ChristmasTree *tr, float bar_
     cairo_restore(cr);
 }
 
+static cairo_surface_t* create_firework_rocket_sprite(void) {
+    // Rocket silhouette: 40x64, resting anchor point at (20.0, 60.0)
+    const int W = 40, H = 64;
+    cairo_surface_t *surf = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, W, H);
+    cairo_t *cr = cairo_create(surf);
+    cairo_set_antialias(cr, CAIRO_ANTIALIAS_GRAY);
+
+    const double cx = 20.0;
+
+    // 1. Slender wooden stabilizing guide stick (mounted neatly near center down to anchor y=59.5)
+    cairo_pattern_t *wood = cairo_pattern_create_linear(cx + 0.5, 0.0, cx + 2.7, 0.0);
+    cairo_pattern_add_color_stop_rgb(wood, 0.0, 0.88, 0.68, 0.42);
+    cairo_pattern_add_color_stop_rgb(wood, 0.6, 0.72, 0.50, 0.26);
+    cairo_pattern_add_color_stop_rgb(wood, 1.0, 0.50, 0.32, 0.15);
+    cairo_set_source(cr, wood);
+    cairo_move_to(cr, cx + 0.5, 41.0);
+    cairo_line_to(cr, cx + 2.6, 41.0);
+    cairo_line_to(cr, cx + 2.3, 59.5);
+    cairo_line_to(cr, cx + 0.8, 59.5);
+    cairo_close_path(cr);
+    cairo_fill(cr);
+    cairo_pattern_destroy(wood);
+
+    // 2. Metallic copper/graphite exhaust nozzle cone (y=42.8..47.0)
+    cairo_pattern_t *noz = cairo_pattern_create_linear(cx - 4.0, 0.0, cx + 4.0, 0.0);
+    cairo_pattern_add_color_stop_rgb(noz, 0.0, 0.36, 0.38, 0.44);
+    cairo_pattern_add_color_stop_rgb(noz, 0.35, 0.68, 0.70, 0.76);
+    cairo_pattern_add_color_stop_rgb(noz, 1.0, 0.18, 0.20, 0.24);
+    cairo_set_source(cr, noz);
+    cairo_move_to(cr, cx - 3.6, 42.8);
+    cairo_line_to(cr, cx + 3.6, 42.8);
+    cairo_line_to(cr, cx + 2.6, 47.0);
+    cairo_line_to(cr, cx - 2.6, 47.0);
+    cairo_close_path(cr);
+    cairo_fill(cr);
+    cairo_pattern_destroy(noz);
+
+    // 3. Swept red aerodynamic tail fins with white crisp trim
+    for (int side = -1; side <= 1; side += 2) {
+        double s = (double)side;
+        cairo_save(cr);
+        cairo_new_path(cr);
+        cairo_move_to(cr, cx + s * 5.6, 36.8);
+        cairo_line_to(cr, cx + s * 11.4, 42.6);
+        cairo_line_to(cr, cx + s * 11.4, 46.8);
+        cairo_line_to(cr, cx + s * 6.0, 44.0);
+        cairo_close_path(cr);
+        cairo_set_source_rgb(cr, side < 0 ? 0.92 : 0.72, 0.11, 0.14);
+        cairo_fill_preserve(cr);
+        cairo_set_source_rgba(cr, 1.0, 0.96, 0.96, 0.85);
+        cairo_set_line_width(cr, 0.75);
+        cairo_stroke(cr);
+        cairo_restore(cr);
+    }
+
+    // 4. Cylindrical rocket body (x=14.0..26.0, y=26.2..43.2) with candy-cane red & white stripes + 3D shading
+    double bx = cx - 6.0, by = 26.2, bw = 12.0, bh = 17.0;
+    cairo_save(cr);
+    cairo_rectangle(cr, bx, by, bw, bh);
+    cairo_clip(cr);
+
+    // Base crisp white wrap
+    cairo_set_source_rgb(cr, 0.97, 0.98, 1.00);
+    cairo_rectangle(cr, bx, by, bw, bh);
+    cairo_fill(cr);
+
+    // Diagonal festive crimson stripes
+    cairo_set_source_rgb(cr, 0.88, 0.11, 0.15);
+    for (int k = -1; k <= 3; k++) {
+        double y0 = by + (double)k * 8.2;
+        cairo_move_to(cr, bx - 1.0, y0);
+        cairo_line_to(cr, bx + bw + 1.0, y0 - 5.2);
+        cairo_line_to(cr, bx + bw + 1.0, y0 - 1.2);
+        cairo_line_to(cr, bx - 1.0, y0 + 4.0);
+        cairo_close_path(cr);
+        cairo_fill(cr);
+    }
+
+    // Cylindrical 3D specular highlight (left) & ambient roll-off shadow (right)
+    cairo_pattern_t *cyl = cairo_pattern_create_linear(bx, 0.0, bx + bw, 0.0);
+    cairo_pattern_add_color_stop_rgba(cyl, 0.00, 0.10, 0.04, 0.06, 0.22);
+    cairo_pattern_add_color_stop_rgba(cyl, 0.24, 1.00, 1.00, 1.00, 0.28);
+    cairo_pattern_add_color_stop_rgba(cyl, 0.55, 1.00, 1.00, 1.00, 0.00);
+    cairo_pattern_add_color_stop_rgba(cyl, 1.00, 0.08, 0.02, 0.04, 0.36);
+    cairo_set_source(cr, cyl);
+    cairo_rectangle(cr, bx, by, bw, bh);
+    cairo_fill(cr);
+    cairo_pattern_destroy(cyl);
+    cairo_restore(cr);
+
+    // Crisp outer rim of body cylinder
+    cairo_set_source_rgba(cr, 0.45, 0.08, 0.10, 0.72);
+    cairo_set_line_width(cr, 0.75);
+    cairo_rectangle(cr, bx, by, bw, bh);
+    cairo_stroke(cr);
+
+    // Festive golden metallic collars (top & bottom of cylinder)
+    cairo_pattern_t *gold_band = cairo_pattern_create_linear(bx, 0.0, bx + bw, 0.0);
+    cairo_pattern_add_color_stop_rgb(gold_band, 0.0, 0.80, 0.54, 0.12);
+    cairo_pattern_add_color_stop_rgb(gold_band, 0.3, 1.00, 0.92, 0.52);
+    cairo_pattern_add_color_stop_rgb(gold_band, 1.0, 0.68, 0.42, 0.08);
+    cairo_set_source(cr, gold_band);
+    cairo_rectangle(cr, bx - 0.3, by, bw + 0.6, 1.8);
+    cairo_fill(cr);
+    cairo_rectangle(cr, bx - 0.3, by + bh - 1.6, bw + 0.6, 1.8);
+    cairo_fill(cr);
+    cairo_pattern_destroy(gold_band);
+
+    // Small golden-trimmed star emblem on front of rocket
+    cairo_new_path(cr);
+    for (int p = 0; p < 10; p++) {
+        double r_pt = (p % 2 == 0) ? 3.2 : 1.4;
+        double a_pt = -M_PI * 0.5 + (double)p * (M_PI / 5.0);
+        double sx = cx + cos(a_pt) * r_pt;
+        double sy = (by + bh * 0.50) + sin(a_pt) * r_pt;
+        if (p == 0) cairo_move_to(cr, sx, sy);
+        else cairo_line_to(cr, sx, sy);
+    }
+    cairo_close_path(cr);
+    cairo_set_source_rgb(cr, 1.0, 0.92, 0.32);
+    cairo_fill_preserve(cr);
+    cairo_set_source_rgb(cr, 0.68, 0.10, 0.12);
+    cairo_set_line_width(cr, 0.65);
+    cairo_stroke(cr);
+
+    // 5. Pointed festive red nose cone (y=13.5..26.5) with white collar & 3D gloss
+    cairo_new_path(cr);
+    cairo_move_to(cr, cx, 13.5);
+    cairo_curve_to(cr, cx + 3.2, 18.0, cx + 6.4, 22.8, cx + 7.6, 26.5);
+    cairo_line_to(cr, cx - 7.6, 26.5);
+    cairo_curve_to(cr, cx - 6.4, 22.8, cx - 3.2, 18.0, cx, 13.5);
+    cairo_close_path(cr);
+
+    cairo_pattern_t *cone = cairo_pattern_create_linear(cx - 7.5, 20.0, cx + 7.5, 22.0);
+    cairo_pattern_add_color_stop_rgb(cone, 0.00, 0.82, 0.12, 0.15);
+    cairo_pattern_add_color_stop_rgb(cone, 0.28, 1.00, 0.36, 0.34);
+    cairo_pattern_add_color_stop_rgb(cone, 0.65, 0.88, 0.10, 0.14);
+    cairo_pattern_add_color_stop_rgb(cone, 1.00, 0.54, 0.05, 0.08);
+    cairo_set_source(cr, cone);
+    cairo_fill_preserve(cr);
+    cairo_pattern_destroy(cone);
+    cairo_set_source_rgba(cr, 0.46, 0.06, 0.08, 0.78);
+    cairo_set_line_width(cr, 0.75);
+    cairo_stroke(cr);
+
+    // Glossy white tip & base rim on nose cone
+    cairo_set_source_rgba(cr, 1.0, 0.98, 0.98, 0.94);
+    cairo_arc(cr, cx, 14.3, 1.35, 0.0, 2.0 * M_PI);
+    cairo_fill(cr);
+    cairo_set_line_width(cr, 1.2);
+    cairo_move_to(cr, cx - 7.2, 26.3);
+    cairo_line_to(cr, cx + 7.2, 26.3);
+    cairo_stroke(cr);
+
+    cairo_destroy(cr);
+    return surf;
+}
+
+static cairo_surface_t* create_fw_spark_sprite(int color_idx) {
+    const int dim = 20;
+    const double c = 10.0;
+    cairo_surface_t *surf = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, dim, dim);
+    cairo_t *cr = cairo_create(surf);
+
+    double r = FW_PALETTE_RGB[color_idx][0];
+    double g = FW_PALETTE_RGB[color_idx][1];
+    double b = FW_PALETTE_RGB[color_idx][2];
+
+    cairo_pattern_t *glow = cairo_pattern_create_radial(c, c, 0.3, c, c, 9.2);
+    cairo_pattern_add_color_stop_rgba(glow, 0.00, 1.0, 1.0, 0.98, 1.00);
+    cairo_pattern_add_color_stop_rgba(glow, 0.22, r * 0.5 + 0.5, g * 0.5 + 0.5, b * 0.5 + 0.5, 0.92);
+    cairo_pattern_add_color_stop_rgba(glow, 0.48, r, g, b, 0.52);
+    cairo_pattern_add_color_stop_rgba(glow, 0.80, r, g, b, 0.12);
+    cairo_pattern_add_color_stop_rgba(glow, 1.00, r, g, b, 0.00);
+    cairo_set_source(cr, glow);
+    cairo_arc(cr, c, c, 9.2, 0.0, 2.0 * M_PI);
+    cairo_fill(cr);
+    cairo_pattern_destroy(glow);
+
+    cairo_destroy(cr);
+    return surf;
+}
+
+static void draw_firework_rocket(cairo_t *cr, const WinterState *st, const FireworkRocket *fw, float bar_y) {
+    if (!st->firework_rocket_sprite) return;
+
+    float gp = clamp01f(fw->grow_progress);
+    float ease_sc = (fw->phase == FW_IDLE && gp < 1.0f) ? ease_out_back_soft(gp) : 1.0f;
+    if (ease_sc <= 0.02f) return;
+
+    // 1. Small festive launcher cup & snow shadow resting on bar when waiting on dock
+    if (fw->phase == FW_IDLE || fw->phase == FW_IGNITING) {
+        cairo_save(cr);
+        cairo_translate(cr, (double)fw->x, (double)(bar_y + 1.5f));
+        cairo_scale(cr, 1.0, 0.32);
+        cairo_set_source_rgba(cr, 0.28, 0.38, 0.52, 0.34 * ease_sc);
+        cairo_arc(cr, 0.0, 0.0, 10.5, 0.0, 2.0 * M_PI);
+        cairo_fill(cr);
+        cairo_restore(cr);
+
+        // Red & gold festive launch holder tube on the snow
+        cairo_save(cr);
+        cairo_translate(cr, (double)fw->x, (double)bar_y);
+        cairo_scale(cr, (double)ease_sc, (double)ease_sc);
+        cairo_set_source_rgb(cr, 0.72, 0.10, 0.14);
+        cairo_rectangle(cr, -1.5, -10.0, 6.2, 11.0);
+        cairo_fill(cr);
+        cairo_set_source_rgb(cr, 0.98, 0.84, 0.24);
+        cairo_rectangle(cr, -1.8, -10.5, 6.8, 2.0);
+        cairo_fill(cr);
+        cairo_rectangle(cr, -2.5, -0.5, 8.2, 2.2);
+        cairo_fill(cr);
+        cairo_restore(cr);
+    }
+
+    // 2. Rocket body sprite (scaled/rotated around bottom anchor or center of flight)
+    cairo_save(cr);
+    if (fw->phase == FW_FLYING) {
+        cairo_translate(cr, (double)fw->x, (double)fw->y);
+        cairo_rotate(cr, (double)fw->angle);
+    } else {
+        cairo_translate(cr, (double)fw->x, (double)fw->y);
+        cairo_rotate(cr, (double)fw->wobble);
+        cairo_scale(cr, (double)ease_sc, (double)ease_sc);
+    }
+
+    // Engine flame glow during climb
+    if (fw->phase == FW_FLYING) {
+        float flicker = 0.78f + 0.22f * sinf(st->elapsed_time * 48.0f + fw->x);
+        cairo_pattern_t *jet = cairo_pattern_create_radial(0.0, -10.0, 1.0, 0.0, -7.0, 14.0 * flicker);
+        cairo_pattern_add_color_stop_rgba(jet, 0.0, 1.0, 0.98, 0.82, 0.95);
+        cairo_pattern_add_color_stop_rgba(jet, 0.45, 1.0, 0.66, 0.14, 0.65);
+        cairo_pattern_add_color_stop_rgba(jet, 1.0, 0.95, 0.22, 0.04, 0.0);
+        cairo_set_source(cr, jet);
+        cairo_arc(cr, 0.0, -7.0, 14.0 * flicker, 0.0, 2.0 * M_PI);
+        cairo_fill(cr);
+        cairo_pattern_destroy(jet);
+    }
+
+    // Blit cached rocket sprite anchored at (20.0, 60.0)
+    cairo_set_source_surface(cr, st->firework_rocket_sprite, -20.0, -60.0);
+    cairo_paint(cr);
+
+    // Dynamic dangling fuse & tiny glowing ember spark when idle/igniting
+    if (fw->phase == FW_IDLE || fw->phase == FW_IGNITING) {
+        cairo_set_source_rgb(cr, 0.25, 0.22, 0.20);
+        cairo_set_line_width(cr, 1.15);
+        cairo_move_to(cr, -0.5, -13.0);
+        cairo_curve_to(cr, -4.5, -11.0, -7.0, -8.5, -5.8, -6.2);
+        cairo_stroke(cr);
+
+        float ember = (fw->phase == FW_IGNITING)
+            ? 1.0f
+            : (0.45f + 0.55f * (0.5f + 0.5f * sinf(fw->fuse_phase)));
+        double er = (fw->phase == FW_IGNITING) ? 5.2 : 3.2;
+        cairo_pattern_t *eg = cairo_pattern_create_radial(-5.8, -6.2, 0.2, -5.8, -6.2, er);
+        cairo_pattern_add_color_stop_rgba(eg, 0.0, 1.0, 0.98, 0.85, ember);
+        cairo_pattern_add_color_stop_rgba(eg, 0.45, 1.0, 0.58, 0.12, ember * 0.72);
+        cairo_pattern_add_color_stop_rgba(eg, 1.0, 1.0, 0.25, 0.05, 0.0);
+        cairo_set_source(cr, eg);
+        cairo_arc(cr, -5.8, -6.2, er, 0.0, 2.0 * M_PI);
+        cairo_fill(cr);
+        cairo_pattern_destroy(eg);
+    }
+
+    cairo_restore(cr);
+}
+
+static void draw_firework_effects(cairo_t *cr, const WinterState *st) {
+    // 1. Expanding radial flash halos on explosion
+    for (int i = 0; i < MAX_FIREWORK_BURSTS; i++) {
+        const FireworkBurst *fb = &st->fw_bursts[i];
+        if (!fb->active) continue;
+        float t = 1.0f - (fb->life / fb->max_life);
+        float ease_t = 1.0f - (1.0f - t) * (1.0f - t) * (1.0f - t);
+        float radius = 10.0f + fb->max_radius * ease_t;
+        float a = (1.0f - t) * (1.0f - t);
+        int c = (fb->color_idx >= 0 && fb->color_idx < 6) ? fb->color_idx : 0;
+
+        cairo_pattern_t *halo = cairo_pattern_create_radial(fb->x, fb->y, 1.0, fb->x, fb->y, radius);
+        cairo_pattern_add_color_stop_rgba(halo, 0.0, 1.0, 1.0, 0.96, a * 0.85);
+        cairo_pattern_add_color_stop_rgba(halo, 0.35, FW_PALETTE_RGB[c][0], FW_PALETTE_RGB[c][1], FW_PALETTE_RGB[c][2], a * 0.45);
+        cairo_pattern_add_color_stop_rgba(halo, 1.0, FW_PALETTE_RGB[c][0], FW_PALETTE_RGB[c][1], FW_PALETTE_RGB[c][2], 0.0);
+        cairo_set_source(cr, halo);
+        cairo_arc(cr, fb->x, fb->y, radius, 0.0, 2.0 * M_PI);
+        cairo_fill(cr);
+        cairo_pattern_destroy(halo);
+    }
+
+    // 2. Trailing spark streaks + fast cached radiant spark heads
+    cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+    for (int i = 0; i < MAX_FIREWORK_SPARKS; i++) {
+        const FireworkSpark *sp = &st->fw_sparks[i];
+        if (!sp->active) continue;
+
+        int c = (sp->color_idx >= 0 && sp->color_idx < 6) ? sp->color_idx : 0;
+        float r = FW_PALETTE_RGB[c][0];
+        float g = FW_PALETTE_RGB[c][1];
+        float b = FW_PALETTE_RGB[c][2];
+
+        float dx = sp->x - sp->tail_x;
+        float dy = sp->y - sp->tail_y;
+        if (dx * dx + dy * dy > 1.5f) {
+            cairo_set_source_rgba(cr, r, g, b, (double)sp->alpha * 0.65);
+            cairo_set_line_width(cr, fmax(1.0, (double)sp->size * 1.35));
+            cairo_move_to(cr, (double)sp->tail_x, (double)sp->tail_y);
+            cairo_line_to(cr, (double)sp->x, (double)sp->y);
+            cairo_stroke(cr);
+        }
+
+        cairo_surface_t *ss = st->fw_spark_sprites[c];
+        if (ss) {
+            double sc = (double)sp->size * 0.46;
+            cairo_save(cr);
+            cairo_translate(cr, (double)sp->x, (double)sp->y);
+            cairo_scale(cr, sc, sc);
+            cairo_set_source_surface(cr, ss, -10.0, -10.0);
+            cairo_paint_with_alpha(cr, (double)sp->alpha);
+            cairo_restore(cr);
+        }
+    }
+    cairo_set_line_cap(cr, CAIRO_LINE_CAP_BUTT);
+}
+
 static void draw_rolling_drag_preview(cairo_t *cr, WinterState *st, float bar_y) {
     if (!st->pointer_down || st->drag_snow_gathered < 1.5f) return;
 
@@ -1585,6 +2163,13 @@ static void winter_render(SeasonInstance *inst, cairo_t *cr) {
         }
     }
 
+    // --- Pass 2.45: Red & White New Year Firework Rockets ---
+    for (int f = 0; f < MAX_FIREWORKS; f++) {
+        if (st->fireworks[f].active) {
+            draw_firework_rocket(cr, st, &st->fireworks[f], bar_y);
+        }
+    }
+
     // --- Pass 2.5: Snowmen standing on the Navigation Bar ---
     for (int s = 0; s < MAX_SNOWMEN; s++) {
         if (st->snowmen[s].active) {
@@ -1629,6 +2214,9 @@ static void winter_render(SeasonInstance *inst, cairo_t *cr) {
         }
     }
 
+    // --- Pass 3.3: Firework Bursts & Multi-Color Sparkling Trails ---
+    draw_firework_effects(cr, st);
+
     // --- Pass 4: Foreground Snowflakes (Layer 2) using cached blit ---
     int half_fg = st->sprite_sizes[2] / 2;
     for (int i = 0; i < count; i++) {
@@ -1643,6 +2231,39 @@ static void winter_render(SeasonInstance *inst, cairo_t *cr) {
 static void winter_on_pointer_press(SeasonInstance *inst, float x, float y, guint button, double time) {
     WinterState *st = (WinterState*)inst->priv;
     if (!st || button != 1) return;
+
+    // Check if user clicked on an idle New Year firework standing on the panel -> ignite & launch!
+    int hit_fw = -1;
+    float best_dx = 24.0f;
+    for (int i = 0; i < MAX_FIREWORKS; i++) {
+        FireworkRocket *fw = &st->fireworks[i];
+        if (!fw->active || fw->phase != FW_IDLE) continue;
+        float dx = fabsf(x - fw->x);
+        if (dx <= best_dx && y >= inst->bar_y - 48.0f && y <= inst->bar_y + 12.0f) {
+            best_dx = dx;
+            hit_fw = i;
+        }
+    }
+    if (hit_fw >= 0) {
+        FireworkRocket *fw = &st->fireworks[hit_fw];
+        fw->phase = FW_IGNITING;
+        fw->ignite_timer = 0.16f;
+        fw->burst_color_idx = rand() % 5; // 0:Gold, 1:Green, 2:Red, 3:Blue, 4:Pink
+
+        float rise_px = 380.0f;
+        switch (g_config.firework_height) {
+            case 1: rise_px = 220.0f; break;
+            case 2: rise_px = 380.0f; break;
+            case 3: rise_px = 540.0f; break;
+            case 4: rise_px = 720.0f; break;
+            default: rise_px = 380.0f; break;
+        }
+        fw->target_explode_y = fmaxf(68.0f, inst->bar_y - rise_px + sswi_randf(-16.0f, 16.0f));
+        st->pointer_down = false;
+        SSWI_LOG("Firework ignited at x=%.0f! Target burst y=%.0f (color #%d)",
+                 fw->x, fw->target_explode_y, fw->burst_color_idx);
+        return;
+    }
 
     st->pointer_down = true;
     st->drag_start_x = x;
@@ -1914,7 +2535,10 @@ static void winter_action(SeasonInstance *inst, const char *action) {
         for (int t = 0; t < MAX_TREES; t++) {
             st->trees[t].active = false;
         }
-        SSWI_LOG("Snow cleared from navigation bar; snowmen and trees removed.");
+        for (int f = 0; f < MAX_FIREWORKS; f++) {
+            st->fireworks[f].active = false;
+        }
+        SSWI_LOG("Snow cleared from navigation bar; snowmen, trees, and fireworks removed.");
     } else if (strcmp(action, "snowman") == 0) {
         spawn_snowman_at(st, inst->width, inst->bar_y, inst->width * 0.5f, 1, 1.0f);
         SSWI_LOG("Manual snowman spawned at center x=%.0f", inst->width * 0.5f);
@@ -1975,6 +2599,75 @@ static void winter_action(SeasonInstance *inst, const char *action) {
                 0.75f, 0.90f);
         }
         SSWI_LOG("Decorated Christmas tree with gifts planted at x=%.0f!", tr->x);
+    } else if (strcmp(action, "firework") == 0 || strcmp(action, "FIREWORK") == 0) {
+        int slot = -1;
+        for (int f = 0; f < MAX_FIREWORKS; f++) {
+            if (!st->fireworks[f].active) {
+                slot = f;
+                break;
+            }
+        }
+        if (slot < 0) {
+            slot = st->firework_head;
+            st->firework_head = (st->firework_head + 1) % MAX_FIREWORKS;
+        }
+
+        float margin = 80.0f;
+        float fx = inst->width * 0.65f;
+        if (inst->width > 200) {
+            for (int attempt = 0; attempt < 28; attempt++) {
+                float cand = sswi_randf(margin, (float)inst->width - margin);
+                bool clear = true;
+                for (int f = 0; f < MAX_FIREWORKS; f++) {
+                    if (st->fireworks[f].active && f != slot && fabsf(cand - st->fireworks[f].x) < 42.0f) {
+                        clear = false;
+                        break;
+                    }
+                }
+                for (int t = 0; t < MAX_TREES; t++) {
+                    if (st->trees[t].active && fabsf(cand - st->trees[t].x) < 55.0f) {
+                        clear = false;
+                        break;
+                    }
+                }
+                for (int s = 0; s < MAX_SNOWMEN; s++) {
+                    if (st->snowmen[s].active && fabsf(cand - st->snowmen[s].x) < 42.0f) {
+                        clear = false;
+                        break;
+                    }
+                }
+                fx = cand;
+                if (clear) break;
+            }
+        }
+
+        FireworkRocket *fw = &st->fireworks[slot];
+        fw->active = true;
+        fw->phase = FW_IDLE;
+        fw->x = fx;
+        fw->y = inst->bar_y;
+        fw->vx = 0.0f;
+        fw->vy = 0.0f;
+        fw->angle = 0.0f;
+        fw->wobble = sswi_randf(-0.14f, 0.14f);
+        fw->wobble_vel = 4.5f;
+        fw->grow_progress = 0.0f;
+        fw->fuse_phase = sswi_randf(0.0f, 6.28f);
+        fw->ignite_timer = 0.0f;
+        fw->trail_timer = 0.0f;
+        fw->target_explode_y = fmaxf(68.0f, inst->bar_y - 380.0f);
+        fw->burst_color_idx = rand() % 5;
+
+        for (int k = 0; k < 8; k++) {
+            emit_custom_spray(st,
+                fw->x + sswi_randf(-10.0f, 10.0f),
+                inst->bar_y - sswi_randf(2.0f, 14.0f),
+                sswi_randf(-2.5f, 2.5f),
+                -sswi_randf(2.5f, 6.0f),
+                sswi_randf(1.5f, 2.8f),
+                0.65f, 0.88f);
+        }
+        SSWI_LOG("Red-white New Year firework placed on bar at x=%.0f!", fw->x);
     }
 }
 
@@ -1991,6 +2684,10 @@ static void winter_destroy(SeasonInstance *inst) {
         if (st->smoke_sprite) cairo_surface_destroy(st->smoke_sprite);
         for (int k = 0; k < 4; k++) {
             if (st->spray_sprites[k]) cairo_surface_destroy(st->spray_sprites[k]);
+        }
+        if (st->firework_rocket_sprite) cairo_surface_destroy(st->firework_rocket_sprite);
+        for (int c = 0; c < 6; c++) {
+            if (st->fw_spark_sprites[c]) cairo_surface_destroy(st->fw_spark_sprites[c]);
         }
         g_free(st->bar_snow);
         g_free(st->bar_snow_temp);

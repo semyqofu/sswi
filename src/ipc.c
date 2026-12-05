@@ -60,6 +60,9 @@ static void handle_client_command(int client_fd, const char *cmd) {
     } else if (strncmp(cmd, "TREE", 4) == 0) {
         layer_manager_trigger_action("tree");
         g_snprintf(response, sizeof(response), "OK: Decorated Christmas tree with gifts planted on the bar\n");
+    } else if (strncmp(cmd, "FIREWORK", 8) == 0) {
+        layer_manager_trigger_action("firework");
+        g_snprintf(response, sizeof(response), "OK: Red-white New Year firework placed on bar (click to launch)\n");
     } else if (strncmp(cmd, "BLOOM", 5) == 0) {
         layer_manager_trigger_action("bloom");
         g_snprintf(response, sizeof(response), "OK: Flowers bloomed along the bar\n");
@@ -185,6 +188,14 @@ static void handle_client_command(int client_fd, const char *cmd) {
         g_config.fountain_height = fh;
         config_save(&g_config);
         g_snprintf(response, sizeof(response), "OK: Fountain flight height set to level %d\n", fh);
+    } else if (strncmp(cmd, "FWHEIGHT:", 9) == 0) {
+        int fh = atoi(cmd + 9);
+        if (fh < 1) fh = 1;
+        if (fh > 4) fh = 4;
+        g_config.firework_height = fh;
+        config_save(&g_config);
+        tray_rebuild_menu();
+        g_snprintf(response, sizeof(response), "OK: Firework explosion height set to level %d\n", fh);
     } else if (strncmp(cmd, "MAXSNOW:", 8) == 0) {
         float mh = parse_float_safe(cmd + 8);
         if (mh < 6.0f) mh = 6.0f;

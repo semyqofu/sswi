@@ -20,6 +20,7 @@ static void print_usage(const char *prog) {
     printf("  --sweep, --gust      💨 Sweep leaves/petals from the panel with a wind vortex\n");
     printf("  --snowman            ⛄ Spawn a cute snowman on the navigation bar\n");
     printf("  --tree               🎄 Plant a decorated Christmas tree with gifts on the bar\n");
+    printf("  --firework           🎆 Place a clickable red-white New Year firework on the bar\n");
     printf("  --bloom              🌼 Grow meadow flowers & dandelions on the bar (spring/summer)\n");
     printf("  --swarm              ✨🦋 Summon fireflies & butterflies (summer)\n");
     printf("  --toggle             ❄️ Toggle precipitation/season effects on/off\n");
@@ -32,6 +33,7 @@ static void print_usage(const char *prog) {
     printf("  --offset <N>         Set vertical bar offset (default 6 for end4pc rounded dock)\n");
     printf("  --fps <N>            Set target FPS (0: Monitor Native / VSync, 30, 40, 60)\n");
     printf("  --fountain <0-4>     Set particle flick fountain height (0:Off, 1:Low, 2:Med, 3:High, 4:Max)\n");
+    printf("  --firework-height <1-4> Set firework burst height level (1:220px, 2:380px, 3:540px, 4:720px)\n");
     printf("  --max-snow <px>      Set maximum snow drift height in pixels (6-150)\n");
     printf("  --bed <1|0|toggle>   Enable/disable organic foliage/meadow bed on panel\n");
     printf("  --rain <mode>        Configure autumn rain (on, off, only, both, toggle)\n");
@@ -133,6 +135,15 @@ int main(int argc, char **argv) {
                 return 1;
             }
         }
+        if (strcmp(arg, "--firework") == 0) {
+            if (ipc_send_command("FIREWORK", resp, sizeof(resp))) {
+                printf("%s", resp);
+                return 0;
+            } else {
+                fprintf(stderr, "Error: SSWI daemon is not running.\n");
+                return 1;
+            }
+        }
         if (strcmp(arg, "--bloom") == 0) {
             if (ipc_send_command("BLOOM", resp, sizeof(resp))) {
                 printf("%s", resp);
@@ -216,6 +227,17 @@ int main(int argc, char **argv) {
         if ((strcmp(arg, "--max-snow") == 0 || strcmp(arg, "--snow-height") == 0) && argc > 2) {
             char cmd[64];
             snprintf(cmd, sizeof(cmd), "MAXSNOW:%s", argv[2]);
+            if (ipc_send_command(cmd, resp, sizeof(resp))) {
+                printf("%s", resp);
+                return 0;
+            } else {
+                fprintf(stderr, "Error: SSWI daemon is not running.\n");
+                return 1;
+            }
+        }
+        if (strcmp(arg, "--firework-height") == 0 && argc > 2) {
+            char cmd[64];
+            snprintf(cmd, sizeof(cmd), "FWHEIGHT:%s", argv[2]);
             if (ipc_send_command(cmd, resp, sizeof(resp))) {
                 printf("%s", resp);
                 return 0;

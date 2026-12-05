@@ -24,6 +24,7 @@ typedef struct {
     bool autumn_rain;         // Enable rain streaks & splashes in autumn
     bool autumn_leaves;       // Enable falling leaves in autumn
     int summer_mode;          // 0: Balanced (meadow + fireflies), 1: Sunny Meadow (butterflies + dandelions), 2: Warm Night (fireflies + glow)
+    int firework_height;      // 1: Low (~220px), 2: Medium (~380px), 3: High (~540px), 4: Very High (~720px)
 } AppConfig;
 
 extern AppConfig g_config;

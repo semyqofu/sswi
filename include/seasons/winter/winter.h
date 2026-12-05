@@ -8,6 +8,9 @@
 #define MAX_SMOKE_PARTICLES 40
 #define MAX_SNOWMEN 16
 #define MAX_TREES 8
+#define MAX_FIREWORKS 12
+#define MAX_FIREWORK_SPARKS 520
+#define MAX_FIREWORK_BURSTS 8
 
 typedef struct {
     float x;
@@ -79,6 +82,61 @@ typedef struct {
     uint32_t seed;
 } ChristmasTree;
 
+typedef enum {
+    FW_IDLE = 0,
+    FW_IGNITING = 1,
+    FW_FLYING = 2
+} FireworkPhase;
+
+typedef struct {
+    bool active;
+    FireworkPhase phase;
+    float x;
+    float y;
+    float vx;
+    float vy;
+    float angle;
+    float wobble;
+    float wobble_vel;
+    float grow_progress;
+    float fuse_phase;
+    float ignite_timer;
+    float trail_timer;
+    float target_explode_y;
+    int burst_color_idx; // 0: gold, 1: green, 2: red, 3: blue, 4: pink
+} FireworkRocket;
+
+typedef struct {
+    bool active;
+    float x;
+    float y;
+    float prev_x;
+    float prev_y;
+    float tail_x;
+    float tail_y;
+    float vx;
+    float vy;
+    float gravity;
+    float drag;
+    float size;
+    float alpha;
+    float life;
+    float max_life;
+    int color_idx;       // 0: gold, 1: green, 2: red, 3: blue, 4: pink, 5: rocket exhaust orange-gold
+    bool glitter;
+    float glitter_phase;
+} FireworkSpark;
+
+typedef struct {
+    bool active;
+    float x;
+    float y;
+    float max_radius;
+    float life;
+    float max_life;
+    int color_idx;
+} FireworkBurst;
+
 typedef struct {
     // Snowflakes pool
     Snowflake flakes[MAX_FLAKES];
@@ -92,6 +150,8 @@ typedef struct {
     cairo_surface_t *tractor_wheel_front;
     cairo_surface_t *smoke_sprite;
     cairo_surface_t *spray_sprites[4];
+    cairo_surface_t *firework_rocket_sprite;
+    cairo_surface_t *fw_spark_sprites[6]; // 0:gold, 1:green, 2:red, 3:blue, 4:pink, 5:exhaust
 
     // Snow heightmap on bar
     float *bar_snow;
@@ -116,10 +176,16 @@ typedef struct {
     // Exhaust smoke particles
     SmokeParticle smoke[MAX_SMOKE_PARTICLES];
 
-    // Snowmen & Decorated Christmas Trees arrays
+    // Snowmen, Decorated Christmas Trees & New Year Fireworks
     Snowman snowmen[MAX_SNOWMEN];
     ChristmasTree trees[MAX_TREES];
     int tree_head;
+    FireworkRocket fireworks[MAX_FIREWORKS];
+    int firework_head;
+    FireworkSpark fw_sparks[MAX_FIREWORK_SPARKS];
+    int fw_spark_head;
+    FireworkBurst fw_bursts[MAX_FIREWORK_BURSTS];
+    int fw_burst_head;
 
     // Mouse pointer interaction state
     bool pointer_down;

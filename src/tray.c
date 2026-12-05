@@ -35,6 +35,24 @@ static void on_plant_tree(GtkMenuItem *item, gpointer user_data) {
     layer_manager_trigger_action("tree");
 }
 
+static gboolean tray_rebuild_idle_cb(gpointer user_data);
+
+static void on_spawn_firework(GtkMenuItem *item, gpointer user_data) {
+    layer_manager_trigger_action("firework");
+}
+
+static void on_firework_height_changed(GtkRadioMenuItem *item, gpointer user_data) {
+    if (!gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(item))) return;
+    int fh = GPOINTER_TO_INT(user_data);
+    if (fh < 1) fh = 1;
+    if (fh > 4) fh = 4;
+    if (g_config.firework_height == fh) return;
+    g_config.firework_height = fh;
+    config_save(&g_config);
+    SSWI_LOG("Firework explosion height level set to: %d", fh);
+    g_idle_add(tray_rebuild_idle_cb, NULL);
+}
+
 static void on_clear_action(GtkMenuItem *item, gpointer user_data) {
     layer_manager_trigger_action("clear");
 }
@@ -294,7 +312,37 @@ void tray_rebuild_menu(void) {
         g_signal_connect(item_tree, "activate", G_CALLBACK(on_plant_tree), NULL);
         gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_tree);
 
-        GtkWidget *item_clear = gtk_menu_item_new_with_label("🧹 Счистить снег, снеговиков и ёлки");
+        GtkWidget *item_fw = gtk_menu_item_new_with_label("🎆 Поставить новогодний фейерверк (клик — запуск)");
+        g_signal_connect(item_fw, "activate", G_CALLBACK(on_spawn_firework), NULL);
+        gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_fw);
+
+        static const int fw_px_vals[] = {220, 380, 540, 720};
+        int cur_fw_idx = (g_config.firework_height >= 1 && g_config.firework_height <= 4) ? (g_config.firework_height - 1) : 1;
+        char fw_h_title[96];
+        g_snprintf(fw_h_title, sizeof(fw_h_title), "🎇 Высота взрыва фейерверка (%d px)", fw_px_vals[cur_fw_idx]);
+        GtkWidget *item_fw_h = gtk_menu_item_new_with_label(fw_h_title);
+        GtkWidget *fw_h_menu = gtk_menu_new();
+        gtk_menu_item_set_submenu(GTK_MENU_ITEM(item_fw_h), fw_h_menu);
+
+        GSList *fw_group = NULL;
+        const char *fw_labels[] = {
+            "1. Низкая (~220 px)",
+            "2. Средняя (~380 px, По умолчанию)",
+            "3. Высокая (~540 px)",
+            "4. Под самый верх (~720 px)"
+        };
+        for (int i = 0; i < 4; i++) {
+            GtkWidget *radio = gtk_radio_menu_item_new_with_label(fw_group, fw_labels[i]);
+            fw_group = gtk_radio_menu_item_get_group(GTK_RADIO_MENU_ITEM(radio));
+            if (g_config.firework_height == (i + 1)) {
+                gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(radio), TRUE);
+            }
+            g_signal_connect(radio, "toggled", G_CALLBACK(on_firework_height_changed), GINT_TO_POINTER(i + 1));
+            gtk_menu_shell_append(GTK_MENU_SHELL(fw_h_menu), radio);
+        }
+        gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_fw_h);
+
+        GtkWidget *item_clear = gtk_menu_item_new_with_label("🧹 Счистить снег, снеговиков, ёлки и фейерверки");
         g_signal_connect(item_clear, "activate", G_CALLBACK(on_clear_action), NULL);
         gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_clear);
     } else if (is_spring) {

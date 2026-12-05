@@ -74,6 +74,7 @@ void config_set_defaults(AppConfig *cfg) {
     cfg->autumn_rain = false;
     cfg->autumn_leaves = true;
     cfg->summer_mode = 0; // 0: Balanced (meadow + fireflies)
+    cfg->firework_height = 2; // 1: Low, 2: Medium (~380px), 3: High, 4: Max
 }
 
 bool config_load(AppConfig *cfg) {
@@ -146,6 +147,10 @@ bool config_load(AppConfig *cfg) {
             cfg->summer_mode = g_key_file_get_integer(kf, grp, "summer_mode", NULL);
             if (cfg->summer_mode < 0 || cfg->summer_mode > 2) cfg->summer_mode = 0;
         }
+        if (g_key_file_has_key(kf, grp, "firework_height", NULL)) {
+            cfg->firework_height = g_key_file_get_integer(kf, grp, "firework_height", NULL);
+            if (cfg->firework_height < 1 || cfg->firework_height > 4) cfg->firework_height = 2;
+        }
     }
 
     g_key_file_free(kf);
@@ -181,6 +186,7 @@ bool config_save(const AppConfig *cfg) {
     g_key_file_set_boolean(kf, grp, "autumn_rain", cfg->autumn_rain);
     g_key_file_set_boolean(kf, grp, "autumn_leaves", cfg->autumn_leaves);
     g_key_file_set_integer(kf, grp, "summer_mode", cfg->summer_mode);
+    g_key_file_set_integer(kf, grp, "firework_height", cfg->firework_height);
 
     GError *error = NULL;
     if (!g_key_file_save_to_file(kf, path, &error)) {
