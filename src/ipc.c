@@ -30,6 +30,14 @@ static float parse_float_safe(const char *str) {
     return (float)g_ascii_strtod(buf, NULL);
 }
 
+static bool parse_bool_toggle(const char *val, bool current) {
+    while (*val == ' ') val++;
+    if (g_ascii_strcasecmp(val, "toggle") == 0) return !current;
+    if (g_ascii_strcasecmp(val, "1") == 0 || g_ascii_strcasecmp(val, "on") == 0 || g_ascii_strcasecmp(val, "true") == 0) return true;
+    if (g_ascii_strcasecmp(val, "0") == 0 || g_ascii_strcasecmp(val, "off") == 0 || g_ascii_strcasecmp(val, "false") == 0) return false;
+    return current;
+}
+
 static void handle_client_command(int client_fd, const char *cmd) {
     char response[384] = "OK\n";
     if (strncmp(cmd, "TRACTOR", 7) == 0 || strncmp(cmd, "SWEEP", 5) == 0 || strncmp(cmd, "GUST", 4) == 0) {
@@ -128,18 +136,20 @@ static void handle_client_command(int client_fd, const char *cmd) {
         tray_rebuild_menu();
         g_snprintf(response, sizeof(response), "OK: Summer atmosphere mode -> %d\n", g_config.summer_mode);
     } else if (strncmp(cmd, "BED:", 4) == 0) {
-        const char *val = cmd + 4;
-        while (*val == ' ') val++;
-        if (g_ascii_strcasecmp(val, "toggle") == 0) {
-            g_config.foliage_bed = !g_config.foliage_bed;
-        } else if (g_ascii_strcasecmp(val, "1") == 0 || g_ascii_strcasecmp(val, "on") == 0 || g_ascii_strcasecmp(val, "true") == 0) {
-            g_config.foliage_bed = true;
-        } else if (g_ascii_strcasecmp(val, "0") == 0 || g_ascii_strcasecmp(val, "off") == 0 || g_ascii_strcasecmp(val, "false") == 0) {
-            g_config.foliage_bed = false;
-        }
+        g_config.foliage_bed = parse_bool_toggle(cmd + 4, g_config.foliage_bed);
         config_save(&g_config);
         tray_rebuild_menu();
         g_snprintf(response, sizeof(response), "OK: Dock foliage bed %s\n", g_config.foliage_bed ? "enabled" : "disabled");
+    } else if (strncmp(cmd, "AUTOFW:", 7) == 0) {
+        g_config.auto_fireworks = parse_bool_toggle(cmd + 7, g_config.auto_fireworks);
+        config_save(&g_config);
+        tray_rebuild_menu();
+        g_snprintf(response, sizeof(response), "OK: Auto-fireworks %s\n", g_config.auto_fireworks ? "enabled" : "disabled");
+    } else if (strncmp(cmd, "AUTOSNOWMEN:", 12) == 0) {
+        g_config.auto_snowmen = parse_bool_toggle(cmd + 12, g_config.auto_snowmen);
+        config_save(&g_config);
+        tray_rebuild_menu();
+        g_snprintf(response, sizeof(response), "OK: Auto-snowmen %s\n", g_config.auto_snowmen ? "enabled" : "disabled");
     } else if (strncmp(cmd, "QUIT", 4) == 0) {
         g_snprintf(response, sizeof(response), "OK: Shutting down SSWI daemon\n");
         write(client_fd, response, strlen(response));

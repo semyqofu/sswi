@@ -34,6 +34,8 @@ static void print_usage(const char *prog) {
     printf("  --fps <N>            Set target FPS (0: Monitor Native / VSync, 30, 40, 60)\n");
     printf("  --fountain <0-4>     Set particle flick fountain height (0:Off, 1:Low, 2:Med, 3:High, 4:Max)\n");
     printf("  --firework-height <1-4> Set firework burst height level (1:220px, 2:380px, 3:540px, 4:720px)\n");
+    printf("  --auto-fireworks <m> Enable/disable auto-spawning & 30s auto-launch fireworks (1|0|toggle)\n");
+    printf("  --auto-snowmen <m>   Enable/disable random snowmen auto-spawn up to 4 (1|0|toggle)\n");
     printf("  --max-snow <px>      Set maximum snow drift height in pixels (6-150)\n");
     printf("  --bed <1|0|toggle>   Enable/disable organic foliage/meadow bed on panel\n");
     printf("  --rain <mode>        Configure autumn rain (on, off, only, both, toggle)\n");
@@ -238,6 +240,28 @@ int main(int argc, char **argv) {
         if (strcmp(arg, "--firework-height") == 0 && argc > 2) {
             char cmd[64];
             snprintf(cmd, sizeof(cmd), "FWHEIGHT:%s", argv[2]);
+            if (ipc_send_command(cmd, resp, sizeof(resp))) {
+                printf("%s", resp);
+                return 0;
+            } else {
+                fprintf(stderr, "Error: SSWI daemon is not running.\n");
+                return 1;
+            }
+        }
+        if (strcmp(arg, "--auto-fireworks") == 0 && argc > 2) {
+            char cmd[64];
+            snprintf(cmd, sizeof(cmd), "AUTOFW:%s", argv[2]);
+            if (ipc_send_command(cmd, resp, sizeof(resp))) {
+                printf("%s", resp);
+                return 0;
+            } else {
+                fprintf(stderr, "Error: SSWI daemon is not running.\n");
+                return 1;
+            }
+        }
+        if (strcmp(arg, "--auto-snowmen") == 0 && argc > 2) {
+            char cmd[64];
+            snprintf(cmd, sizeof(cmd), "AUTOSNOWMEN:%s", argv[2]);
             if (ipc_send_command(cmd, resp, sizeof(resp))) {
                 printf("%s", resp);
                 return 0;

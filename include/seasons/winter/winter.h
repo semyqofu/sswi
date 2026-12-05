@@ -100,6 +100,7 @@ typedef struct {
     float wobble_vel;
     float grow_progress;
     float fuse_phase;
+    float idle_timer;
     float ignite_timer;
     float trail_timer;
     float target_explode_y;
@@ -186,6 +187,8 @@ typedef struct {
     int fw_spark_head;
     FireworkBurst fw_bursts[MAX_FIREWORK_BURSTS];
     int fw_burst_head;
+    float auto_firework_timer;
+    float auto_snowman_timer;
 
     // Mouse pointer interaction state
     bool pointer_down;

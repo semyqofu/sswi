@@ -95,6 +95,89 @@ static cairo_surface_t* create_tractor_body_sprite(void);
 static cairo_surface_t* create_tractor_wheel_sprite(double outer_r, double rim_r, double hub_r, int lugs);
 static cairo_surface_t* create_firework_rocket_sprite(void);
 static cairo_surface_t* create_fw_spark_sprite(int color_idx);
+static void spawn_snowman_at(WinterState *st, int width, float bar_y, float x, int dir, float size_factor);
+
+static float find_clear_bar_x(const WinterState *st, int width, float default_x, float margin,
+                              float min_fw_dist, float min_tree_dist, float min_sm_dist) {
+    if (width <= (int)(margin * 2.2f)) return default_x;
+    float best_x = default_x;
+    for (int attempt = 0; attempt < 28; attempt++) {
+        float cand = sswi_randf(margin, (float)width - margin);
+        bool clear = true;
+        for (int f = 0; f < MAX_FIREWORKS && clear; f++) {
+            if (st->fireworks[f].active && fabsf(cand - st->fireworks[f].x) < min_fw_dist) clear = false;
+        }
+        for (int t = 0; t < MAX_TREES && clear; t++) {
+            if (st->trees[t].active && fabsf(cand - st->trees[t].x) < min_tree_dist) clear = false;
+        }
+        for (int s = 0; s < MAX_SNOWMEN && clear; s++) {
+            if (st->snowmen[s].active && fabsf(cand - st->snowmen[s].x) < min_sm_dist) clear = false;
+        }
+        best_x = cand;
+        if (clear) break;
+    }
+    return best_x;
+}
+
+static void ignite_firework(FireworkRocket *fw, float bar_y, int firework_height_level) {
+    fw->phase = FW_IGNITING;
+    fw->ignite_timer = 0.16f;
+    fw->burst_color_idx = rand() % 5; // 0:Gold, 1:Green, 2:Red, 3:Blue, 4:Pink
+
+    float rise_px = 380.0f;
+    switch (firework_height_level) {
+        case 1: rise_px = 220.0f; break;
+        case 2: rise_px = 380.0f; break;
+        case 3: rise_px = 540.0f; break;
+        case 4: rise_px = 720.0f; break;
+        default: rise_px = 380.0f; break;
+    }
+    fw->target_explode_y = fmaxf(68.0f, bar_y - rise_px + sswi_randf(-16.0f, 16.0f));
+}
+
+static FireworkRocket* spawn_firework_on_bar(WinterState *st, int width, float bar_y) {
+    int slot = -1;
+    for (int f = 0; f < MAX_FIREWORKS; f++) {
+        if (!st->fireworks[f].active) {
+            slot = f;
+            break;
+        }
+    }
+    if (slot < 0) {
+        slot = st->firework_head;
+        st->firework_head = (st->firework_head + 1) % MAX_FIREWORKS;
+    }
+
+    float fx = find_clear_bar_x(st, width, width * 0.65f, 80.0f, 44.0f, 55.0f, 44.0f);
+    FireworkRocket *fw = &st->fireworks[slot];
+    fw->active = true;
+    fw->phase = FW_IDLE;
+    fw->x = fx;
+    fw->y = bar_y;
+    fw->vx = 0.0f;
+    fw->vy = 0.0f;
+    fw->angle = 0.0f;
+    fw->wobble = sswi_randf(-0.14f, 0.14f);
+    fw->wobble_vel = 4.5f;
+    fw->grow_progress = 0.0f;
+    fw->fuse_phase = sswi_randf(0.0f, 6.28f);
+    fw->idle_timer = 0.0f;
+    fw->ignite_timer = 0.0f;
+    fw->trail_timer = 0.0f;
+    fw->target_explode_y = fmaxf(68.0f, bar_y - 380.0f);
+    fw->burst_color_idx = rand() % 5;
+
+    for (int k = 0; k < 8; k++) {
+        emit_custom_spray(st,
+            fw->x + sswi_randf(-10.0f, 10.0f),
+            bar_y - sswi_randf(2.0f, 14.0f),
+            sswi_randf(-2.5f, 2.5f),
+            -sswi_randf(2.5f, 6.0f),
+            sswi_randf(1.5f, 2.8f),
+            0.65f, 0.88f);
+    }
+    return fw;
+}
 
 static const float FW_PALETTE_RGB[6][3] = {
     {1.00f, 0.86f, 0.24f}, // 0: Gold
@@ -184,6 +267,9 @@ static SeasonInstance* winter_create(int width, int height, float bar_y, int bar
     for (int i = 0; i < MAX_FLAKES; i++) {
         init_snowflake(&st->flakes[i], width, height, true);
     }
+
+    st->auto_firework_timer = sswi_randf(18.0f, 38.0f);
+    st->auto_snowman_timer = sswi_randf(15.0f, 35.0f);
 
     inst->priv = st;
     return inst;
@@ -511,7 +597,17 @@ static void winter_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
                 fw->grow_progress += (float)dt * 2.2f;
                 if (fw->grow_progress > 1.0f) fw->grow_progress = 1.0f;
             }
-            fw->fuse_phase += (float)dt * 7.5f;
+            if (cfg->auto_fireworks) {
+                fw->idle_timer += (float)dt;
+                fw->fuse_phase += (float)dt * (fw->idle_timer >= 26.0f ? 20.0f : 7.5f);
+                if (fw->idle_timer >= 30.0f) {
+                    ignite_firework(fw, bar_y, cfg->firework_height);
+                    SSWI_LOG("Firework auto-ignited after 30s at x=%.0f!", fw->x);
+                    continue;
+                }
+            } else {
+                fw->fuse_phase += (float)dt * 7.5f;
+            }
             if (fabsf(fw->wobble) > 0.001f || fabsf(fw->wobble_vel) > 0.01f) {
                 float acc = -42.0f * fw->wobble - 6.8f * fw->wobble_vel;
                 fw->wobble_vel += acc * (float)dt;
@@ -735,6 +831,44 @@ static void winter_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
             base_a *= (0.45f + 0.55f * (0.5f + 0.5f * sinf(sp->glitter_phase)));
         }
         sp->alpha = base_a;
+    }
+
+    // 10. Periodic random auto-spawn for New Year fireworks (~once per minute) & snowmen (max 4)
+    if (!inst->is_fullscreen && width > 220) {
+        if (cfg->auto_fireworks) {
+            st->auto_firework_timer -= (float)dt;
+            if (st->auto_firework_timer <= 0.0f) {
+                st->auto_firework_timer = sswi_randf(45.0f, 75.0f);
+                int waiting_fw = 0;
+                for (int i = 0; i < MAX_FIREWORKS; i++) {
+                    if (st->fireworks[i].active && st->fireworks[i].phase != FW_FLYING) waiting_fw++;
+                }
+                if (waiting_fw < 3) {
+                    FireworkRocket *fw = spawn_firework_on_bar(st, width, bar_y);
+                    SSWI_LOG("Auto-spawned New Year firework at x=%.0f (next in %.0fs)",
+                             fw->x, st->auto_firework_timer);
+                }
+            }
+        }
+
+        if (cfg->auto_snowmen) {
+            st->auto_snowman_timer -= (float)dt;
+            if (st->auto_snowman_timer <= 0.0f) {
+                st->auto_snowman_timer = sswi_randf(40.0f, 75.0f);
+                int active_sm = 0;
+                for (int s = 0; s < MAX_SNOWMEN; s++) {
+                    if (st->snowmen[s].active) active_sm++;
+                }
+                if (active_sm < 4) {
+                    float sx = find_clear_bar_x(st, width, width * 0.45f, 75.0f, 48.0f, 70.0f, 65.0f);
+                    int dir = (rand() % 2) ? 1 : -1;
+                    float sz = sswi_randf(0.88f, 1.12f);
+                    spawn_snowman_at(st, width, bar_y, sx, dir, sz);
+                    SSWI_LOG("Auto-spawned snowman #%d/4 at x=%.0f (next in %.0fs)",
+                             active_sm + 1, sx, st->auto_snowman_timer);
+                }
+            }
+        }
     }
 }
 
@@ -1961,10 +2095,11 @@ static void draw_firework_rocket(cairo_t *cr, const WinterState *st, const Firew
         cairo_curve_to(cr, -4.5, -11.0, -7.0, -8.5, -5.8, -6.2);
         cairo_stroke(cr);
 
-        float ember = (fw->phase == FW_IGNITING)
-            ? 1.0f
+        bool about_to_launch = (fw->phase == FW_IDLE && g_config.auto_fireworks && fw->idle_timer >= 26.0f);
+        float ember = (fw->phase == FW_IGNITING || about_to_launch)
+            ? (0.75f + 0.25f * sinf(fw->fuse_phase))
             : (0.45f + 0.55f * (0.5f + 0.5f * sinf(fw->fuse_phase)));
-        double er = (fw->phase == FW_IGNITING) ? 5.2 : 3.2;
+        double er = (fw->phase == FW_IGNITING) ? 5.2 : (about_to_launch ? 4.4 : 3.2);
         cairo_pattern_t *eg = cairo_pattern_create_radial(-5.8, -6.2, 0.2, -5.8, -6.2, er);
         cairo_pattern_add_color_stop_rgba(eg, 0.0, 1.0, 0.98, 0.85, ember);
         cairo_pattern_add_color_stop_rgba(eg, 0.45, 1.0, 0.58, 0.12, ember * 0.72);
@@ -2246,21 +2381,9 @@ static void winter_on_pointer_press(SeasonInstance *inst, float x, float y, guin
     }
     if (hit_fw >= 0) {
         FireworkRocket *fw = &st->fireworks[hit_fw];
-        fw->phase = FW_IGNITING;
-        fw->ignite_timer = 0.16f;
-        fw->burst_color_idx = rand() % 5; // 0:Gold, 1:Green, 2:Red, 3:Blue, 4:Pink
-
-        float rise_px = 380.0f;
-        switch (g_config.firework_height) {
-            case 1: rise_px = 220.0f; break;
-            case 2: rise_px = 380.0f; break;
-            case 3: rise_px = 540.0f; break;
-            case 4: rise_px = 720.0f; break;
-            default: rise_px = 380.0f; break;
-        }
-        fw->target_explode_y = fmaxf(68.0f, inst->bar_y - rise_px + sswi_randf(-16.0f, 16.0f));
+        ignite_firework(fw, inst->bar_y, g_config.firework_height);
         st->pointer_down = false;
-        SSWI_LOG("Firework ignited at x=%.0f! Target burst y=%.0f (color #%d)",
+        SSWI_LOG("Firework ignited by click at x=%.0f! Target burst y=%.0f (color #%d)",
                  fw->x, fw->target_explode_y, fw->burst_color_idx);
         return;
     }
@@ -2538,6 +2661,8 @@ static void winter_action(SeasonInstance *inst, const char *action) {
         for (int f = 0; f < MAX_FIREWORKS; f++) {
             st->fireworks[f].active = false;
         }
+        st->auto_firework_timer = sswi_randf(45.0f, 75.0f);
+        st->auto_snowman_timer = sswi_randf(40.0f, 75.0f);
         SSWI_LOG("Snow cleared from navigation bar; snowmen, trees, and fireworks removed.");
     } else if (strcmp(action, "snowman") == 0) {
         spawn_snowman_at(st, inst->width, inst->bar_y, inst->width * 0.5f, 1, 1.0f);
@@ -2600,73 +2725,7 @@ static void winter_action(SeasonInstance *inst, const char *action) {
         }
         SSWI_LOG("Decorated Christmas tree with gifts planted at x=%.0f!", tr->x);
     } else if (strcmp(action, "firework") == 0 || strcmp(action, "FIREWORK") == 0) {
-        int slot = -1;
-        for (int f = 0; f < MAX_FIREWORKS; f++) {
-            if (!st->fireworks[f].active) {
-                slot = f;
-                break;
-            }
-        }
-        if (slot < 0) {
-            slot = st->firework_head;
-            st->firework_head = (st->firework_head + 1) % MAX_FIREWORKS;
-        }
-
-        float margin = 80.0f;
-        float fx = inst->width * 0.65f;
-        if (inst->width > 200) {
-            for (int attempt = 0; attempt < 28; attempt++) {
-                float cand = sswi_randf(margin, (float)inst->width - margin);
-                bool clear = true;
-                for (int f = 0; f < MAX_FIREWORKS; f++) {
-                    if (st->fireworks[f].active && f != slot && fabsf(cand - st->fireworks[f].x) < 42.0f) {
-                        clear = false;
-                        break;
-                    }
-                }
-                for (int t = 0; t < MAX_TREES; t++) {
-                    if (st->trees[t].active && fabsf(cand - st->trees[t].x) < 55.0f) {
-                        clear = false;
-                        break;
-                    }
-                }
-                for (int s = 0; s < MAX_SNOWMEN; s++) {
-                    if (st->snowmen[s].active && fabsf(cand - st->snowmen[s].x) < 42.0f) {
-                        clear = false;
-                        break;
-                    }
-                }
-                fx = cand;
-                if (clear) break;
-            }
-        }
-
-        FireworkRocket *fw = &st->fireworks[slot];
-        fw->active = true;
-        fw->phase = FW_IDLE;
-        fw->x = fx;
-        fw->y = inst->bar_y;
-        fw->vx = 0.0f;
-        fw->vy = 0.0f;
-        fw->angle = 0.0f;
-        fw->wobble = sswi_randf(-0.14f, 0.14f);
-        fw->wobble_vel = 4.5f;
-        fw->grow_progress = 0.0f;
-        fw->fuse_phase = sswi_randf(0.0f, 6.28f);
-        fw->ignite_timer = 0.0f;
-        fw->trail_timer = 0.0f;
-        fw->target_explode_y = fmaxf(68.0f, inst->bar_y - 380.0f);
-        fw->burst_color_idx = rand() % 5;
-
-        for (int k = 0; k < 8; k++) {
-            emit_custom_spray(st,
-                fw->x + sswi_randf(-10.0f, 10.0f),
-                inst->bar_y - sswi_randf(2.0f, 14.0f),
-                sswi_randf(-2.5f, 2.5f),
-                -sswi_randf(2.5f, 6.0f),
-                sswi_randf(1.5f, 2.8f),
-                0.65f, 0.88f);
-        }
+        FireworkRocket *fw = spawn_firework_on_bar(st, inst->width, inst->bar_y);
         SSWI_LOG("Red-white New Year firework placed on bar at x=%.0f!", fw->x);
     }
 }

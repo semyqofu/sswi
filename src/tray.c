@@ -155,6 +155,18 @@ static void on_toggle_auto_tractor(GtkCheckMenuItem *item, gpointer user_data) {
     SSWI_LOG("Auto-tractor: %s", g_config.auto_tractor ? "ON" : "OFF");
 }
 
+static void on_toggle_auto_fireworks(GtkCheckMenuItem *item, gpointer user_data) {
+    g_config.auto_fireworks = gtk_check_menu_item_get_active(item);
+    config_save(&g_config);
+    SSWI_LOG("Auto-fireworks: %s", g_config.auto_fireworks ? "ON" : "OFF");
+}
+
+static void on_toggle_auto_snowmen(GtkCheckMenuItem *item, gpointer user_data) {
+    g_config.auto_snowmen = gtk_check_menu_item_get_active(item);
+    config_save(&g_config);
+    SSWI_LOG("Auto-snowmen: %s", g_config.auto_snowmen ? "ON" : "OFF");
+}
+
 static void on_snow_max_height_changed(GtkRadioMenuItem *item, gpointer user_data) {
     if (!gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(item))) return;
     int max_h = GPOINTER_TO_INT(user_data);
@@ -341,6 +353,22 @@ void tray_rebuild_menu(void) {
             gtk_menu_shell_append(GTK_MENU_SHELL(fw_h_menu), radio);
         }
         gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_fw_h);
+
+        GtkWidget *item_auto_ny = gtk_menu_item_new_with_label("🎉 Авто-спавн (Фейерверки / Снеговики)");
+        GtkWidget *auto_ny_menu = gtk_menu_new();
+        gtk_menu_item_set_submenu(GTK_MENU_ITEM(item_auto_ny), auto_ny_menu);
+
+        GtkWidget *item_auto_fw = gtk_check_menu_item_new_with_label("🎆 Авто-фейерверки (~1/мин, взлёт через 30с)");
+        gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(item_auto_fw), g_config.auto_fireworks);
+        g_signal_connect(item_auto_fw, "toggled", G_CALLBACK(on_toggle_auto_fireworks), NULL);
+        gtk_menu_shell_append(GTK_MENU_SHELL(auto_ny_menu), item_auto_fw);
+
+        GtkWidget *item_auto_sm = gtk_check_menu_item_new_with_label("⛄ Случайные снеговики (до 4 штук)");
+        gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(item_auto_sm), g_config.auto_snowmen);
+        g_signal_connect(item_auto_sm, "toggled", G_CALLBACK(on_toggle_auto_snowmen), NULL);
+        gtk_menu_shell_append(GTK_MENU_SHELL(auto_ny_menu), item_auto_sm);
+
+        gtk_menu_shell_append(GTK_MENU_SHELL(menu), item_auto_ny);
 
         GtkWidget *item_clear = gtk_menu_item_new_with_label("🧹 Счистить снег, снеговиков, ёлки и фейерверки");
         g_signal_connect(item_clear, "activate", G_CALLBACK(on_clear_action), NULL);
