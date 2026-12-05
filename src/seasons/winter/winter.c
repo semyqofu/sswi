@@ -50,7 +50,7 @@ static void emit_spray_particle(WinterState *st, float x, float y, int dir, floa
             st->spray[i].vy = -sinf(throw_angle) * throw_power;
             st->spray[i].radius = sswi_randf(2.0f, 4.5f);
             st->spray[i].alpha = sswi_randf(0.7f, 1.0f);
-            st->spray[i].max_life = sswi_randf(1.2f, 2.5f);
+            st->spray[i].max_life = sswi_randf(2.2f, 3.4f);
             st->spray[i].life = st->spray[i].max_life;
             break;
         }
@@ -393,7 +393,7 @@ static void winter_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
         }
     }
 
-    // 4. Update Snow Spray Particles
+    // 4. Update Snow Spray Particles (pass through panel and fall cleanly off bottom edge)
     for (int i = 0; i < MAX_SPRAY_PARTICLES; i++) {
         if (st->spray[i].active) {
             SprayParticle *p = &st->spray[i];
@@ -404,23 +404,16 @@ static void winter_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
             }
             p->x += p->vx * (float)dt * 60.0f;
             p->y += p->vy * (float)dt * 60.0f;
-            p->vy += 45.0f * (float)dt; // Natural snappy gravity pulling spray back down
+            p->vy += 45.0f * (float)dt; // Natural snappy gravity pulling spray down
             p->vx += cfg->wind * 2.5f * (float)dt; // Wind drag
-            p->alpha = (p->life / p->max_life);
 
-            // Falling spray particles re-deposit snow onto the bar!
-            int px = (int)p->x;
-            if (cfg->snow_accumulation && p->vy > 0.0f && px >= 0 && px < width) {
-                float surface_y = bar_y - st->bar_snow[px];
-                if (p->y >= surface_y) {
-                    float add = p->radius * 0.40f;
-                    if (st->bar_snow[px] + add <= cfg->snow_max_height) {
-                        st->bar_snow[px] += add;
-                    }
-                    p->active = false;
-                    continue;
-                }
+            if (p->y > (float)height + 16.0f || p->x < -60.0f || p->x > (float)width + 60.0f) {
+                p->active = false;
+                continue;
             }
+
+            float life_frac = p->life / p->max_life;
+            p->alpha = fminf(1.0f, life_frac * 2.0f);
         }
     }
 
@@ -1874,7 +1867,7 @@ static void winter_on_pointer_release(SeasonInstance *inst, float x, float y, gu
             float vx = cosf(ang) * spd + (dx * 0.03f) + (cfg->wind * 2.0f);
             float vy = -sinf(ang) * spd;
             float r = sswi_randf(2.2f, 4.8f);
-            float life = sswi_randf(1.4f, 2.4f);
+            float life = sswi_randf(2.8f, 4.0f);
             float alpha = sswi_randf(0.85f, 1.0f);
             emit_custom_spray(st, px, py, vx, vy, r, life, alpha);
         }
