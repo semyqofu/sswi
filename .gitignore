@@ -2,3 +2,6 @@ sswi
 *.o
 build/
 .cache/
+*.log
+*.png
+!assets/**/*.png

@@ -1,0 +1,38 @@
+# SSWI System Requirements (C11 / GTK3 / Wayland Layer Shell)
+# Note: SSWI is a native C application (not a Python package).
+# Install these system development & runtime dependencies with your distro package manager,
+# or simply run ./install.sh which checks and offers to install them automatically.
+
+# --- Build Tools ---
+gcc>=10 (or clang)
+make
+pkg-config
+# Optional: cmake>=3.16
+
+# --- Core pkg-config Libraries (Build + Runtime) ---
+gtk+-3.0>=3.24
+gtk-layer-shell-0>=0.8
+ayatana-appindicator3-0.1>=0.5
+cairo>=1.16
+glib-2.0>=2.64
+
+# --- Wayland / Compositor Runtime ---
+# - Any wlroots-based Wayland compositor supporting wlr-layer-shell-v1 (Hyprland recommended)
+# - hyprctl (from Hyprland) — optional, used for automatic bar & fullscreen window detection
+# - StatusNotifierItem / AppIndicator tray host (Waybar, QuickShell, SwayNC, etc.)
+
+# ==============================================================================
+# Quick install commands by Linux distribution:
+#
+# Arch Linux / CachyOS / EndeavourOS / Manjaro:
+#   sudo pacman -S --needed base-devel pkgconf gtk3 gtk-layer-shell libayatana-appindicator cairo
+#
+# Ubuntu / Debian / Linux Mint / Pop!_OS:
+#   sudo apt update && sudo apt install -y build-essential pkg-config libgtk-3-dev libgtk-layer-shell-dev libayatana-appindicator3-dev libcairo2-dev
+#
+# Fedora:
+#   sudo dnf install -y gcc make pkgconf-pkg-config gtk3-devel gtk-layer-shell-devel libayatana-appindicator-gtk3-devel cairo-devel
+#
+# openSUSE Tumbleweed:
+#   sudo zypper install -y gcc make pkg-config gtk3-devel gtk-layer-shell-devel libayatana-appindicator3-devel cairo-devel
+# ==============================================================================
