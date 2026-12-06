@@ -2041,14 +2041,67 @@ static void draw_firework_rocket(cairo_t *cr, const WinterState *st, const Firew
     float ease_sc = (fw->phase == FW_IDLE && gp < 1.0f) ? ease_out_back_soft(gp) : 1.0f;
     if (ease_sc <= 0.02f) return;
 
-    // 1. Soft snow shadow resting on bar when waiting on dock
+    // 1. Soft snow shadow & neat miniature 3D firework launch box on dock
     if (fw->phase == FW_IDLE || fw->phase == FW_IGNITING) {
         cairo_save(cr);
-        cairo_translate(cr, (double)fw->x + 1.5, (double)(bar_y + 1.0f));
+        cairo_translate(cr, (double)fw->x + 1.5, (double)(bar_y + 1.2f));
         cairo_scale(cr, 1.0, 0.34);
-        cairo_set_source_rgba(cr, 0.28, 0.38, 0.52, 0.30 * ease_sc);
-        cairo_arc(cr, 0.0, 0.0, 7.5, 0.0, 2.0 * M_PI);
+        cairo_set_source_rgba(cr, 0.25, 0.35, 0.48, 0.36 * ease_sc);
+        cairo_arc(cr, 0.0, 0.0, 10.5, 0.0, 2.0 * M_PI);
         cairo_fill(cr);
+        cairo_restore(cr);
+
+        // Centered cleanly beneath the guide stick (stick center at +1.55)
+        cairo_save(cr);
+        cairo_translate(cr, (double)fw->x + 1.5, (double)bar_y);
+        cairo_scale(cr, (double)ease_sc, (double)ease_sc);
+
+        double bw = 13.0, bh = 8.5;
+        double bx = -bw * 0.5, by = -bh + 0.5;
+        double r_corn = 1.6;
+
+        // Rounded box silhouette path
+        cairo_new_path(cr);
+        cairo_arc(cr, bx + bw - r_corn, by + r_corn, r_corn, -M_PI * 0.5, 0.0);
+        cairo_arc(cr, bx + bw - r_corn, by + bh - r_corn, r_corn, 0.0, M_PI * 0.5);
+        cairo_arc(cr, bx + r_corn, by + bh - r_corn, r_corn, M_PI * 0.5, M_PI);
+        cairo_arc(cr, bx + r_corn, by + r_corn, r_corn, M_PI, M_PI * 1.5);
+        cairo_close_path(cr);
+
+        // 3D shaded festive crimson crate body
+        cairo_pattern_t *box_grad = cairo_pattern_create_linear(bx, 0.0, bx + bw, 0.0);
+        cairo_pattern_add_color_stop_rgb(box_grad, 0.00, 0.78, 0.14, 0.18);
+        cairo_pattern_add_color_stop_rgb(box_grad, 0.32, 0.90, 0.20, 0.22);
+        cairo_pattern_add_color_stop_rgb(box_grad, 1.00, 0.48, 0.06, 0.10);
+        cairo_set_source(cr, box_grad);
+        cairo_fill_preserve(cr);
+        cairo_pattern_destroy(box_grad);
+
+        cairo_set_source_rgba(cr, 0.34, 0.05, 0.07, 0.85);
+        cairo_set_line_width(cr, 0.75);
+        cairo_stroke(cr);
+
+        // Subtle gold rim along top lid & base bevel
+        cairo_set_source_rgba(cr, 0.98, 0.84, 0.30, 0.92);
+        cairo_set_line_width(cr, 0.95);
+        cairo_move_to(cr, bx + 1.0, by + 1.3);
+        cairo_line_to(cr, bx + bw - 1.0, by + 1.3);
+        cairo_stroke(cr);
+
+        // Subtle vertical gold ribbon/latch accent in the middle
+        cairo_set_source_rgba(cr, 0.98, 0.84, 0.30, 0.88);
+        cairo_rectangle(cr, -1.1, by + 1.5, 2.2, bh - 2.2);
+        cairo_fill(cr);
+
+        // Small dark launch socket on top edge around the wooden stick
+        cairo_set_source_rgba(cr, 0.14, 0.08, 0.08, 0.85);
+        cairo_save(cr);
+        cairo_translate(cr, 0.0, by + 0.4);
+        cairo_scale(cr, 1.0, 0.42);
+        cairo_arc(cr, 0.0, 0.0, 2.3, 0.0, 2.0 * M_PI);
+        cairo_fill(cr);
+        cairo_restore(cr);
+
         cairo_restore(cr);
     }
 
