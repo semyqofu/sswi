@@ -52,7 +52,7 @@
       'showcase.lead':
         'Посмотрите видеозапись реальной работы SSWI на Hyprland (60 FPS) и рассмотрите ключевые механики на скриншотах.',
       'video.title': 'SSWI — Зимний сезон (Winter Season)',
-      'video.desc': 'Сугробы, взмахи мышью, снеговики, снегоуборочный трактор, ёлки, фейерверки и меню в трее — 1080p @ 60 FPS',
+      'video.desc': 'Сугробы, взмахи мышью, снеговики, снегоуборочный трактор, ёлки, фейерверки и меню в трее',
       'video.c1': '☃️ Снеговики и снег · 00:04',
       'video.c2': '🎆 Фейерверк · 00:06',
       'video.c3': '🚜 Трактор · 00:15',
@@ -135,7 +135,7 @@
       'showcase.lead':
         'Watch real 60 FPS footage captured on Hyprland and inspect the interactive winter mechanics and tray menu in full size.',
       'video.title': 'SSWI — Winter Season Showcase',
-      'video.desc': 'Snowdrifts, mouse snow fountains, snowmen, snowplow tractor, Christmas tree, fireworks & tray menu — 1080p @ 60 FPS',
+      'video.desc': 'Snowdrifts, mouse snow fountains, snowmen, snowplow tractor, Christmas tree, fireworks & tray menu',
       'video.c1': '☃️ Snowmen & snow · 00:04',
       'video.c2': '🎆 Fireworks · 00:06',
       'video.c3': '🚜 Snowplow · 00:15',

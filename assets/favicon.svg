@@ -1,16 +1,33 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#332016" />
-      <stop offset="100%" stop-color="#190E09" />
+      <stop offset="0%" stop-color="#352116" />
+      <stop offset="100%" stop-color="#170D08" />
     </linearGradient>
     <linearGradient id="snow" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#FFFFFF" />
       <stop offset="100%" stop-color="#7CD1FF" />
     </linearGradient>
+    <linearGradient id="tractorBody" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FF8333" />
+      <stop offset="55%" stop-color="#EE6216" />
+      <stop offset="100%" stop-color="#BF3B08" />
+    </linearGradient>
+    <linearGradient id="cabGlass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#A5E3FF" />
+      <stop offset="100%" stop-color="#4A90C2" />
+    </linearGradient>
+    <linearGradient id="headBeam" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#FFF59D" stop-opacity="0.55" />
+      <stop offset="100%" stop-color="#FFF59D" stop-opacity="0" />
+    </linearGradient>
   </defs>
+
+  <!-- MD3 Expressive Scalloped Badge -->
   <path d="M200.0,100.0L199.5,106.5L198.0,112.9L195.7,119.0L192.6,124.8L188.9,130.2L184.8,135.1L180.4,139.6L175.9,143.8L171.4,147.7L167.1,151.5L163.0,155.2L159.0,159.0L155.2,163.0L151.5,167.1L147.7,171.4L143.8,175.9L139.6,180.4L135.1,184.8L130.2,188.9L124.8,192.6L119.0,195.7L112.9,198.0L106.5,199.5L100.0,200.0L93.5,199.5L87.1,198.0L81.0,195.7L75.2,192.6L69.8,188.9L64.9,184.8L60.4,180.4L56.2,175.9L52.3,171.4L48.5,167.1L44.8,163.0L41.0,159.0L37.0,155.2L32.9,151.5L28.6,147.7L24.1,143.8L19.6,139.6L15.2,135.1L11.1,130.2L7.4,124.8L4.3,119.0L2.0,112.9L0.5,106.5L0.0,100.0L0.5,93.5L2.0,87.1L4.3,81.0L7.4,75.2L11.1,69.8L15.2,64.9L19.6,60.4L24.1,56.2L28.6,52.3L32.9,48.5L37.0,44.8L41.0,41.0L44.8,37.0L48.5,32.9L52.3,28.6L56.2,24.1L60.4,19.6L64.9,15.2L69.8,11.1L75.2,7.4L81.0,4.3L87.1,2.0L93.5,0.5L100.0,0.0L106.5,0.5L112.9,2.0L119.0,4.3L124.8,7.4L130.2,11.1L135.1,15.2L139.6,19.6L143.8,24.1L147.7,28.6L151.5,32.9L155.2,37.0L159.0,41.0L163.0,44.8L167.1,48.5L171.4,52.3L175.9,56.2L180.4,60.4L184.8,64.9L188.9,69.8L192.6,75.2L195.7,81.0L198.0,87.1L199.5,93.5Z" fill="url(#bg)" stroke="#E87A24" stroke-width="5" />
-  <g transform="translate(22 20) scale(2.45)" stroke="url(#snow)" stroke-width="2.5" stroke-linecap="round" fill="none">
+
+  <!-- Crisp Snowflake -->
+  <g transform="translate(18 16) scale(2.2)" stroke="url(#snow)" stroke-width="2.5" stroke-linecap="round" fill="none">
     <line x1="32" y1="12" x2="32" y2="52"/>
     <line x1="14.68" y1="22" x2="49.32" y2="42"/>
     <line x1="14.68" y1="42" x2="49.32" y2="22"/>
@@ -21,10 +38,61 @@
     <path d="M 20.74 38.5 L 25 36 M 20.74 38.5 L 19 33.5"/>
     <path d="M 43.26 25.5 L 45 30.5 M 43.26 25.5 L 39 28"/>
   </g>
-  <g transform="translate(24 22) scale(2.45)">
-    <path d="M 36 46 L 46 46 A 4 4 0 0 1 50 50 L 50 52 L 34 52 Z" fill="#F07B22"/>
-    <rect x="36" y="42" width="6" height="4" fill="#F07B22"/>
-    <circle cx="37" cy="52" r="3" fill="#23150E" stroke="#FFD07B" stroke-width="1"/>
-    <circle cx="47" cy="52" r="2.2" fill="#23150E" stroke="#FFD07B" stroke-width="0.8"/>
+
+  <!-- Detailed SSWI Snowplow Tractor -->
+  <g transform="translate(76 102) scale(0.98)">
+    <!-- Headlight cone -->
+    <polygon points="75,23 116,13 116,47 75,27" fill="url(#headBeam)" />
+
+    <!-- Chassis & hydraulic push arm -->
+    <rect x="13" y="31" width="64" height="8.5" rx="2" fill="#23262F" />
+    <line x1="58" y1="38" x2="90" y2="43" stroke="#2C303B" stroke-width="4.5" stroke-linecap="round" />
+    <line x1="74" y1="31" x2="89" y2="34.5" stroke="#DCE6F2" stroke-width="2.2" stroke-linecap="round" />
+
+    <!-- Vertical chrome exhaust stack + smoke puff -->
+    <rect x="50" y="5" width="3.5" height="16" rx="1" fill="#CBD5E1" />
+    <rect x="49.2" y="12" width="5" height="6.5" rx="0.8" fill="#333842" />
+    <circle cx="47" cy="2" r="2.2" fill="#E2E8F0" opacity="0.65" />
+
+    <!-- Tapered tractor hood & grille -->
+    <path d="M 43 18 L 71 19.5 Q 77 20 77 27 L 76 34 L 43 34 Z" fill="url(#tractorBody)" stroke="#8C2506" stroke-width="1" />
+    <rect x="72" y="25" width="4.5" height="8" rx="1" fill="#1E2028" />
+    <circle cx="75.5" cy="23" r="2.8" fill="#2B2E38" />
+    <circle cx="76" cy="23" r="1.9" fill="#FFF59D" />
+
+    <!-- Panoramic cab, blue glass, frosted snow roof & amber strobe beacon -->
+    <path d="M 14 33 L 16.5 9 L 43 9 L 46 18.5 L 45 33 Z" fill="url(#tractorBody)" stroke="#8C2506" stroke-width="1" />
+    <path d="M 19 26.5 L 19.8 11.5 L 41 11.5 L 43.5 19 L 42.5 26.5 Z" fill="url(#cabGlass)" stroke="#22252E" stroke-width="1.2" />
+    <rect x="30" y="11.5" width="1.8" height="15" fill="#22252E" />
+    <!-- Driver silhouette inside cab -->
+    <circle cx="26.5" cy="19" r="2.8" fill="#F1C5A6" />
+    <path d="M 23.5 18.5 A 3.2 3.2 0 0 1 29.5 18.5 Z" fill="#E53935" />
+    <!-- Snow-capped cab roof -->
+    <path d="M 13 9.5 L 15.5 6.5 L 45.5 6.5 L 47 9.5 Z" fill="#E2E8F0" />
+    <path d="M 14.5 6.8 Q 30 3.2 45 6.8 Z" fill="#FFFFFF" />
+    <!-- Amber strobe beacon -->
+    <circle cx="30" cy="3.5" r="5.5" fill="#FACC15" opacity="0.28" />
+    <rect x="27" y="4.5" width="6" height="2" fill="#23262F" />
+    <path d="M 27.3 4.8 A 2.8 2.8 0 0 1 32.7 4.8 Z" fill="#FBBF24" />
+
+    <!-- Curved snowplow blade with yellow hazard top & snow wave -->
+    <line x1="93" y1="22" x2="94" y2="12" stroke="#F97316" stroke-width="1.6" stroke-linecap="round" />
+    <circle cx="94" cy="11.5" r="2" fill="#FACC15" />
+    <path d="M 91 21.5 Q 97 21 96 25 Q 92.5 36.5 103.5 46 L 103 49.5 L 88 49.5 Q 84.5 37 91 21.5 Z" fill="url(#tractorBody)" stroke="#7C2206" stroke-width="1" />
+    <path d="M 88.8 22 L 96.3 22 L 95 26.5 L 87.6 26.5 Z" fill="#FACC15" />
+    <rect x="88" y="46.8" width="15.5" height="2.7" rx="0.8" fill="#3B4252" />
+    <path d="M 95.5 34 Q 102 36 105.5 44 Q 106.5 49 102.5 49.5 L 97 49.5 Q 94.5 41.5 95.5 34 Z" fill="#F0F9FF" />
+
+    <!-- Rotating-style Rear & Front Tractor Wheels -->
+    <g transform="translate(24 37)">
+      <circle cx="0" cy="0" r="14.5" fill="#1C1E26" stroke="#0F1117" stroke-width="2" />
+      <circle cx="0" cy="0" r="8.2" fill="#FACC15" />
+      <circle cx="0" cy="0" r="3.2" fill="#333842" />
+    </g>
+    <g transform="translate(65.5 41.5)">
+      <circle cx="0" cy="0" r="10.2" fill="#1C1E26" stroke="#0F1117" stroke-width="1.6" />
+      <circle cx="0" cy="0" r="5.6" fill="#FACC15" />
+      <circle cx="0" cy="0" r="2.2" fill="#333842" />
+    </g>
   </g>
 </svg>
