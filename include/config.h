@@ -25,7 +25,7 @@ typedef struct {
     bool autumn_leaves;       // Enable falling leaves in autumn
     int summer_mode;          // 0: Balanced (meadow + fireflies), 1: Sunny Meadow (butterflies + dandelions), 2: Warm Night (fireflies + glow)
     int firework_height;      // 1: Low (~220px), 2: Medium (~380px), 3: High (~540px), 4: Very High (~720px)
-    bool auto_fireworks;      // Randomly spawn New Year fireworks (~1/min) and auto-launch after 30s
+    bool auto_fireworks;      // Randomly spawn New Year fireworks (3-4 per burst) and auto-launch after 15s
     bool auto_snowmen;        // Randomly spawn snowmen on the bar (up to 4 max)
 } AppConfig;
 

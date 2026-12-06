@@ -599,10 +599,10 @@ static void winter_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
             }
             if (cfg->auto_fireworks) {
                 fw->idle_timer += (float)dt;
-                fw->fuse_phase += (float)dt * (fw->idle_timer >= 26.0f ? 20.0f : 7.5f);
-                if (fw->idle_timer >= 30.0f) {
+                fw->fuse_phase += (float)dt * (fw->idle_timer >= 11.0f ? 20.0f : 7.5f);
+                if (fw->idle_timer >= 15.0f) {
                     ignite_firework(fw, bar_y, cfg->firework_height);
-                    SSWI_LOG("Firework auto-ignited after 30s at x=%.0f!", fw->x);
+                    SSWI_LOG("Firework auto-ignited after 15s at x=%.0f!", fw->x);
                     continue;
                 }
             } else {
@@ -843,10 +843,17 @@ static void winter_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
                 for (int i = 0; i < MAX_FIREWORKS; i++) {
                     if (st->fireworks[i].active && st->fireworks[i].phase != FW_FLYING) waiting_fw++;
                 }
-                if (waiting_fw < 3) {
-                    FireworkRocket *fw = spawn_firework_on_bar(st, width, bar_y);
-                    SSWI_LOG("Auto-spawned New Year firework at x=%.0f (next in %.0fs)",
-                             fw->x, st->auto_firework_timer);
+                int max_waiting = 6;
+                if (waiting_fw < max_waiting) {
+                    int batch = 3 + (rand() % 2); // Spawn 3-4 fireworks in a festive salvo
+                    int can_spawn = max_waiting - waiting_fw;
+                    if (batch > can_spawn) batch = can_spawn;
+                    for (int b = 0; b < batch; b++) {
+                        FireworkRocket *fw = spawn_firework_on_bar(st, width, bar_y);
+                        if (fw) fw->idle_timer = -(float)b * 0.35f; // Stagger auto-launch cleanly
+                    }
+                    SSWI_LOG("Auto-spawned batch of %d New Year fireworks (next in %.0fs)",
+                             batch, st->auto_firework_timer);
                 }
             }
         }
@@ -2095,7 +2102,7 @@ static void draw_firework_rocket(cairo_t *cr, const WinterState *st, const Firew
         cairo_curve_to(cr, -4.5, -11.0, -7.0, -8.5, -5.8, -6.2);
         cairo_stroke(cr);
 
-        bool about_to_launch = (fw->phase == FW_IDLE && g_config.auto_fireworks && fw->idle_timer >= 26.0f);
+        bool about_to_launch = (fw->phase == FW_IDLE && g_config.auto_fireworks && fw->idle_timer >= 11.0f);
         float ember = (fw->phase == FW_IGNITING || about_to_launch)
             ? (0.75f + 0.25f * sinf(fw->fuse_phase))
             : (0.45f + 0.55f * (0.5f + 0.5f * sinf(fw->fuse_phase)));

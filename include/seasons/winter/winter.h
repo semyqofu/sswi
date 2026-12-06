@@ -9,7 +9,7 @@
 #define MAX_SNOWMEN 16
 #define MAX_TREES 8
 #define MAX_FIREWORKS 12
-#define MAX_FIREWORK_SPARKS 520
+#define MAX_FIREWORK_SPARKS 640
 #define MAX_FIREWORK_BURSTS 8
 
 typedef struct {

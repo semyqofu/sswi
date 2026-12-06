@@ -358,7 +358,7 @@ void tray_rebuild_menu(void) {
         GtkWidget *auto_ny_menu = gtk_menu_new();
         gtk_menu_item_set_submenu(GTK_MENU_ITEM(item_auto_ny), auto_ny_menu);
 
-        GtkWidget *item_auto_fw = gtk_check_menu_item_new_with_label("🎆 Авто-фейерверки (~1/мин, взлёт через 30с)");
+        GtkWidget *item_auto_fw = gtk_check_menu_item_new_with_label("🎆 Авто-фейерверки (3–4 шт., взлёт через 15с)");
         gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(item_auto_fw), g_config.auto_fireworks);
         g_signal_connect(item_auto_fw, "toggled", G_CALLBACK(on_toggle_auto_fireworks), NULL);
         gtk_menu_shell_append(GTK_MENU_SHELL(auto_ny_menu), item_auto_fw);
