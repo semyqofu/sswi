@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru" data-theme="dark">
+<html lang="ru">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -7,10 +7,18 @@
   <meta name="description" content="SSWI (System Season Weather Interactive) — нативный оверлей на C11 для Hyprland и Wayland (wlr-layer-shell): 4 интерактивных сезона, сугробы, снегоуборочный трактор, снеговики, фейерверки, светлячки, бабочки и осенний дождь при 0.0% CPU на паузе.">
   <meta name="theme-color" content="#E87A24">
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg?v=2">
+  <script>
+    try {
+      var savedTheme = localStorage.getItem('sswi-theme');
+      if (savedTheme === 'light' || savedTheme === 'dark') {
+        document.documentElement.setAttribute('data-theme', savedTheme);
+      }
+    } catch (_) {}
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,400..800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=3">
+  <link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body>
   <!-- Falling Snow Overlay (3-layer depth, sprite-cached) -->
@@ -550,6 +558,6 @@
     </div>
   </dialog>
 
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>

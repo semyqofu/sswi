@@ -258,7 +258,22 @@
   ];
 
   const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let currentLang = 'ru';
+  const lightMediaQuery = window.matchMedia('(prefers-color-scheme: light)');
+
+  function detectSystemLang() {
+    try {
+      const saved = localStorage.getItem('sswi-lang');
+      if (saved === 'ru' || saved === 'en') return saved;
+    } catch (_) {
+      // ignore storage errors
+    }
+    const langs = Array.isArray(navigator.languages) && navigator.languages.length
+      ? navigator.languages
+      : [navigator.language || 'en'];
+    return langs.some((l) => String(l).toLowerCase().startsWith('ru')) ? 'ru' : 'en';
+  }
+
+  let currentLang = detectSystemLang();
   let activeSeason = 'winter';
   let activeShotIndex = 0;
   let snowEnabled = !reducedMotionQuery.matches;
@@ -294,7 +309,11 @@
      1. Language & Theme Management
      ======================================================================== */
   function getActiveTheme() {
-    return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+    const explicit = document.documentElement.getAttribute('data-theme');
+    if (explicit === 'light' || explicit === 'dark') {
+      return explicit;
+    }
+    return lightMediaQuery.matches ? 'light' : 'dark';
   }
 
   function applyLanguage(lang) {
@@ -338,7 +357,13 @@
   }
 
   langToggle.addEventListener('click', () => {
-    applyLanguage(currentLang === 'ru' ? 'en' : 'ru');
+    const nextLang = currentLang === 'ru' ? 'en' : 'ru';
+    try {
+      localStorage.setItem('sswi-lang', nextLang);
+    } catch (_) {
+      // ignore storage errors
+    }
+    applyLanguage(nextLang);
   });
 
   themeToggle.addEventListener('click', () => {
@@ -352,6 +377,12 @@
     buildSnowSprites();
   });
 
+  lightMediaQuery.addEventListener('change', () => {
+    if (!document.documentElement.getAttribute('data-theme')) {
+      buildSnowSprites();
+    }
+  });
+
   try {
     const savedTheme = localStorage.getItem('sswi-theme');
     if (savedTheme === 'light' || savedTheme === 'dark') {
@@ -360,6 +391,8 @@
   } catch (_) {
     // ignore storage errors
   }
+
+  applyLanguage(currentLang);
 
   /* ========================================================================
      2. Full-Screen 3-Layer Cached-Sprite Snowfall (SSWI Style)
