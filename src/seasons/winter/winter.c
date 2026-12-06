@@ -2041,27 +2041,13 @@ static void draw_firework_rocket(cairo_t *cr, const WinterState *st, const Firew
     float ease_sc = (fw->phase == FW_IDLE && gp < 1.0f) ? ease_out_back_soft(gp) : 1.0f;
     if (ease_sc <= 0.02f) return;
 
-    // 1. Small festive launcher cup & snow shadow resting on bar when waiting on dock
+    // 1. Soft snow shadow resting on bar when waiting on dock
     if (fw->phase == FW_IDLE || fw->phase == FW_IGNITING) {
         cairo_save(cr);
-        cairo_translate(cr, (double)fw->x, (double)(bar_y + 1.5f));
-        cairo_scale(cr, 1.0, 0.32);
-        cairo_set_source_rgba(cr, 0.28, 0.38, 0.52, 0.34 * ease_sc);
-        cairo_arc(cr, 0.0, 0.0, 10.5, 0.0, 2.0 * M_PI);
-        cairo_fill(cr);
-        cairo_restore(cr);
-
-        // Red & gold festive launch holder tube on the snow
-        cairo_save(cr);
-        cairo_translate(cr, (double)fw->x, (double)bar_y);
-        cairo_scale(cr, (double)ease_sc, (double)ease_sc);
-        cairo_set_source_rgb(cr, 0.72, 0.10, 0.14);
-        cairo_rectangle(cr, -1.5, -10.0, 6.2, 11.0);
-        cairo_fill(cr);
-        cairo_set_source_rgb(cr, 0.98, 0.84, 0.24);
-        cairo_rectangle(cr, -1.8, -10.5, 6.8, 2.0);
-        cairo_fill(cr);
-        cairo_rectangle(cr, -2.5, -0.5, 8.2, 2.2);
+        cairo_translate(cr, (double)fw->x + 1.5, (double)(bar_y + 1.0f));
+        cairo_scale(cr, 1.0, 0.34);
+        cairo_set_source_rgba(cr, 0.28, 0.38, 0.52, 0.30 * ease_sc);
+        cairo_arc(cr, 0.0, 0.0, 7.5, 0.0, 2.0 * M_PI);
         cairo_fill(cr);
         cairo_restore(cr);
     }
