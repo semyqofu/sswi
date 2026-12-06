@@ -1292,6 +1292,28 @@
   updateSeasonControls();
   requestAnimationFrame(renderStage);
 
+  const demoClockTime = document.getElementById('demoClockTime');
+  const demoClockDay = document.getElementById('demoClockDay');
+  const demoClockMonth = document.getElementById('demoClockMonth');
+
+  function updateDemoClock() {
+    const now = new Date();
+    if (demoClockTime) {
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      demoClockTime.textContent = `${hh}:${mm}`;
+    }
+    if (demoClockDay) {
+      demoClockDay.textContent = String(now.getDate());
+    }
+    if (demoClockMonth) {
+      demoClockMonth.textContent = String(now.getMonth() + 1);
+    }
+  }
+
+  updateDemoClock();
+  window.setInterval(updateDemoClock, 5000);
+
   /* ========================================================================
      4. Material 3 Expressive Video Player & Chapter Seek Chips
      ======================================================================== */

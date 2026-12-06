@@ -675,8 +675,8 @@ button {
 .demo-clock-badge {
   position: relative;
   flex: none;
-  width: 62px;
-  height: 62px;
+  width: 64px;
+  height: 64px;
   display: grid;
   place-items: center;
   color: #ee7a22;
@@ -694,6 +694,7 @@ button {
   position: relative;
   font-size: 0.78rem;
   font-weight: 800;
+  font-variant-numeric: tabular-nums;
   color: #fff7ef;
   letter-spacing: -0.02em;
 }
@@ -702,13 +703,30 @@ button {
   position: absolute;
   top: -2px;
   left: -2px;
-  width: 22px;
-  height: 22px;
+  width: 21px;
+  height: 21px;
   border-radius: 7px;
   background-color: #2c9ce0;
   color: #ffffff;
   font-size: 0.65rem;
   font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  display: grid;
+  place-items: center;
+}
+
+.demo-clock-badge__month {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background-color: #4f2a15;
+  color: #ffebd9;
+  font-size: 0.62rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
   display: grid;
   place-items: center;
 }
@@ -1853,8 +1871,19 @@ button {
   }
 
   .demo-clock-badge {
-    width: 52px;
-    height: 52px;
+    width: 56px;
+    height: 56px;
+  }
+
+  .demo-clock-badge__time {
+    font-size: 0.72rem;
+  }
+
+  .demo-clock-badge__day,
+  .demo-clock-badge__month {
+    width: 18px;
+    height: 18px;
+    font-size: 0.58rem;
   }
 
   .demo-season-tabs {

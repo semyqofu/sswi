@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,400..800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=5">
+  <link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
   <!-- Falling Snow Overlay (3-layer depth, sprite-cached) -->
@@ -163,11 +163,12 @@
               </span>
             </div>
             <div class="demo-clock-badge" aria-hidden="true">
-              <svg viewBox="0 0 100 100" class="demo-clock-badge__scallop">
-                <path fill="currentColor" d="M98,50 C98,57 91,62 92,69 C93,76 85,81 81,86 C77,91 69,91 64,95 C59,99 50,96 44,98 C38,100 31,93 25,93 C19,93 13,86 10,80 C7,74 10,67 7,61 C4,55 2,48 5,41 C8,34 6,26 11,21 C16,16 24,14 29,9 C34,4 42,7 49,5 C56,3 63,7 69,10 C75,13 82,16 86,22 C90,28 89,36 93,42 C97,48 98,43 98,50 Z" />
+              <svg viewBox="0 0 200 200" class="demo-clock-badge__scallop">
+                <path fill="currentColor" d="M196.5,100.0L195.3,104.2L191.9,108.0L187.2,111.5L182.5,114.5L178.7,117.5L176.8,120.6L176.9,124.2L178.7,128.6L181.3,133.7L183.6,139.0L184.6,144.0L183.6,148.2L180.4,151.2L175.6,152.9L169.8,153.6L164.2,153.8L159.5,154.5L156.2,156.2L154.5,159.5L153.8,164.2L153.6,169.8L152.9,175.6L151.2,180.4L148.2,183.6L144.0,184.6L139.0,183.6L133.7,181.3L128.6,178.7L124.2,176.9L120.6,176.8L117.5,178.7L114.5,182.5L111.5,187.2L108.0,191.9L104.2,195.3L100.0,196.5L95.8,195.3L92.0,191.9L88.5,187.2L85.5,182.5L82.5,178.7L79.4,176.8L75.8,176.9L71.4,178.7L66.3,181.3L61.0,183.6L56.0,184.6L51.8,183.6L48.8,180.4L47.1,175.6L46.4,169.8L46.2,164.2L45.5,159.5L43.8,156.2L40.5,154.5L35.8,153.8L30.2,153.6L24.4,152.9L19.6,151.2L16.4,148.3L15.4,144.0L16.4,139.0L18.7,133.7L21.3,128.6L23.1,124.2L23.2,120.6L21.3,117.5L17.5,114.5L12.8,111.5L8.1,108.0L4.7,104.2L3.5,100.0L4.7,95.8L8.1,92.0L12.8,88.5L17.5,85.5L21.3,82.5L23.2,79.4L23.1,75.8L21.3,71.4L18.7,66.3L16.4,61.0L15.4,56.0L16.4,51.7L19.6,48.8L24.4,47.1L30.2,46.4L35.8,46.2L40.5,45.5L43.8,43.8L45.5,40.5L46.2,35.8L46.4,30.2L47.1,24.4L48.8,19.6L51.7,16.4L56.0,15.4L61.0,16.4L66.3,18.7L71.4,21.3L75.8,23.1L79.4,23.2L82.5,21.3L85.5,17.5L88.5,12.8L92.0,8.1L95.8,4.7L100.0,3.5L104.2,4.7L108.0,8.1L111.5,12.8L114.5,17.5L117.5,21.3L120.6,23.2L124.2,23.1L128.6,21.3L133.7,18.7L139.0,16.4L144.0,15.4L148.2,16.4L151.2,19.6L152.9,24.4L153.6,30.2L153.8,35.8L154.5,40.5L156.2,43.8L159.5,45.5L164.2,46.2L169.8,46.4L175.6,47.1L180.4,48.8L183.6,51.8L184.6,56.0L183.6,61.0L181.3,66.3L178.7,71.4L176.9,75.8L176.8,79.4L178.7,82.5L182.5,85.5L187.2,88.5L191.9,92.0L195.3,95.8Z" />
               </svg>
-              <span class="demo-clock-badge__time" id="demoClockTime">16:43</span>
-              <span class="demo-clock-badge__day">06</span>
+              <span class="demo-clock-badge__time" id="demoClockTime">--:--</span>
+              <span class="demo-clock-badge__day" id="demoClockDay">-</span>
+              <span class="demo-clock-badge__month" id="demoClockMonth">-</span>
             </div>
           </div>
 
@@ -558,6 +559,6 @@
     </div>
   </dialog>
 
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>
