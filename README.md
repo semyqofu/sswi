@@ -82,7 +82,7 @@ SSWI написан на C и использует системные библи
 Скрипт сам проверит зависимости, при необходимости предложит их установить, соберёт оптимизированный бинарник и установит его вместе с `desktop`-файлом, иконкой и `systemd --user` сервисом:
 
 ```bash
-git clone https://github.com/<your-username>/sswi.git
+git clone https://github.com/semyqofu/sswi.git
 cd sswi
 ./install.sh --enable-service
 ```
