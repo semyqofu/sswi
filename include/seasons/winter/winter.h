@@ -188,6 +188,8 @@ typedef struct {
     FireworkBurst fw_bursts[MAX_FIREWORK_BURSTS];
     int fw_burst_head;
     float auto_firework_timer;
+    float auto_fw_step_timer;
+    int auto_fw_batch_rem;
     float auto_snowman_timer;
 
     // Mouse pointer interaction state

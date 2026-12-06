@@ -833,29 +833,45 @@ static void winter_update(SeasonInstance *inst, double dt, const AppConfig *cfg)
         sp->alpha = base_a;
     }
 
-    // 10. Periodic random auto-spawn for New Year fireworks (~once per minute) & snowmen (max 4)
+    // 10. Periodic random auto-spawn for New Year fireworks (3-4 spawned sequentially) & snowmen (max 4)
     if (!inst->is_fullscreen && width > 220) {
         if (cfg->auto_fireworks) {
-            st->auto_firework_timer -= (float)dt;
-            if (st->auto_firework_timer <= 0.0f) {
-                st->auto_firework_timer = sswi_randf(45.0f, 75.0f);
-                int waiting_fw = 0;
-                for (int i = 0; i < MAX_FIREWORKS; i++) {
-                    if (st->fireworks[i].active && st->fireworks[i].phase != FW_FLYING) waiting_fw++;
-                }
-                int max_waiting = 6;
-                if (waiting_fw < max_waiting) {
-                    int batch = 3 + (rand() % 2); // Spawn 3-4 fireworks in a festive salvo
-                    int can_spawn = max_waiting - waiting_fw;
-                    if (batch > can_spawn) batch = can_spawn;
-                    for (int b = 0; b < batch; b++) {
+            int waiting_fw = 0;
+            for (int i = 0; i < MAX_FIREWORKS; i++) {
+                if (st->fireworks[i].active && st->fireworks[i].phase != FW_FLYING) waiting_fw++;
+            }
+            const int max_waiting = 6;
+
+            if (st->auto_fw_batch_rem > 0) {
+                st->auto_fw_step_timer -= (float)dt;
+                if (st->auto_fw_step_timer <= 0.0f) {
+                    if (waiting_fw < max_waiting) {
                         FireworkRocket *fw = spawn_firework_on_bar(st, width, bar_y);
-                        if (fw) fw->idle_timer = -(float)b * 0.35f; // Stagger auto-launch cleanly
+                        st->auto_fw_batch_rem--;
+                        st->auto_fw_step_timer = (st->auto_fw_batch_rem > 0) ? sswi_randf(0.9f, 2.4f) : 0.0f;
+                        SSWI_LOG("Auto-spawned firework at x=%.0f (%d left in salvo)", fw->x, st->auto_fw_batch_rem);
+                    } else {
+                        st->auto_fw_batch_rem = 0;
                     }
-                    SSWI_LOG("Auto-spawned batch of %d New Year fireworks (next in %.0fs)",
-                             batch, st->auto_firework_timer);
+                }
+            } else {
+                st->auto_firework_timer -= (float)dt;
+                if (st->auto_firework_timer <= 0.0f) {
+                    st->auto_firework_timer = sswi_randf(45.0f, 75.0f);
+                    if (waiting_fw < max_waiting) {
+                        int batch = 3 + (rand() % 2); // 3-4 fireworks appearing gradually one by one
+                        int can_spawn = max_waiting - waiting_fw;
+                        if (batch > can_spawn) batch = can_spawn;
+                        FireworkRocket *fw = spawn_firework_on_bar(st, width, bar_y);
+                        st->auto_fw_batch_rem = batch - 1;
+                        st->auto_fw_step_timer = (st->auto_fw_batch_rem > 0) ? sswi_randf(0.9f, 2.4f) : 0.0f;
+                        SSWI_LOG("Started gradual salvo of %d fireworks (first at x=%.0f, next batch in %.0fs)",
+                                 batch, fw->x, st->auto_firework_timer);
+                    }
                 }
             }
+        } else {
+            st->auto_fw_batch_rem = 0;
         }
 
         if (cfg->auto_snowmen) {
@@ -2708,6 +2724,8 @@ static void winter_action(SeasonInstance *inst, const char *action) {
             st->fireworks[f].active = false;
         }
         st->auto_firework_timer = sswi_randf(45.0f, 75.0f);
+        st->auto_fw_batch_rem = 0;
+        st->auto_fw_step_timer = 0.0f;
         st->auto_snowman_timer = sswi_randf(40.0f, 75.0f);
         SSWI_LOG("Snow cleared from navigation bar; snowmen, trees, and fireworks removed.");
     } else if (strcmp(action, "snowman") == 0) {
