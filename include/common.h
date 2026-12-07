@@ -15,7 +15,7 @@
 #define SSWI_APP_ID "org.sswi.desktop"
 #define SSWI_APP_NAME "sswi"
 #define SSWI_APP_TITLE "SSWI - System Season Weather Interactive"
-#define SSWI_VERSION "0.1.0"
+#define SSWI_VERSION "0.2"
 
 #define SSWI_LOG(fmt, ...) printf("[SSWI] " fmt "\n", ##__VA_ARGS__)
 #define SSWI_WARN(fmt, ...) fprintf(stderr, "[SSWI WARN] " fmt "\n", ##__VA_ARGS__)
