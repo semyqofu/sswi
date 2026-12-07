@@ -77,14 +77,14 @@ static gboolean on_frame_tick(GtkWidget *widget, GdkFrameClock *frame_clock, gpo
 }
 
 float layer_calculate_target_bar_y(int height, int bar_h, bool is_fullscreen) {
-    if (is_fullscreen) {
-        // Lift baseline by 4px in fullscreen so snow mounds and fallen particles don't drop below the display bezel
-        float target = (float)height - 4.0f;
+    if (is_fullscreen || bar_h <= 0) {
+        // Lift baseline slightly above the bottom display bezel so mounds/beds/shadows remain visible
+        float target = (float)height - 6.0f;
         if (target < 0.0f) target = 0.0f;
         return target;
     }
     float target = (float)(height - bar_h + g_config.panel_offset_y);
-    if (target > (float)height) target = (float)height;
+    if (target > (float)height - 6.0f) target = (float)height - 6.0f;
     return target;
 }
 
@@ -490,8 +490,11 @@ void layer_manager_set_season(const char *name) {
         if (w <= 0 || h <= 0) {
             continue;
         }
-        int bar_h = g_config.panel_height > 0 ? g_config.panel_height : lwin->bar_h;
-        if (bar_h <= 0) {
+        int bar_h = lwin->bar_h;
+        if (g_config.panel_height >= 0) {
+            bar_h = g_config.panel_height;
+            lwin->bar_h = bar_h;
+        } else {
             int detected_y = 0, detected_h = 0;
             utils_detect_bar(lwin->monitor_model, h, &detected_y, &detected_h);
             bar_h = detected_h;
@@ -507,6 +510,33 @@ void layer_manager_set_season(const char *name) {
     }
     tray_rebuild_menu();
     SSWI_LOG("Switched season to '%s'", name);
+}
+
+void layer_manager_apply_panel_height(int panel_h) {
+    g_config.panel_height = panel_h;
+    config_save(&g_config);
+    SSWI_LOG("Panel height set to: %d px", panel_h);
+
+    for (GList *l = g_layer_mgr.windows; l != NULL; l = l->next) {
+        LayerWindow *lwin = (LayerWindow*)l->data;
+        if (!lwin) continue;
+        int bar_y = 0, bar_h = 0;
+        if (panel_h >= 0) {
+            bar_h = panel_h;
+            bar_y = (bar_h > 0) ? (lwin->height - bar_h) : (lwin->height - 6);
+        } else {
+            utils_detect_bar(lwin->monitor_model, lwin->height, &bar_y, &bar_h);
+        }
+        lwin->bar_y = (float)bar_y;
+        lwin->bar_h = bar_h;
+
+        float target = layer_calculate_target_bar_y(lwin->height, bar_h, lwin->is_fullscreen);
+        if (lwin->season_inst) {
+            lwin->season_inst->target_bar_y = target;
+            lwin->season_inst->ops->resize(lwin->season_inst, lwin->width, lwin->height, target, bar_h);
+        }
+        layer_window_update_input_region(lwin);
+    }
 }
 
 void layer_manager_destroy(void) {

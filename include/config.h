@@ -15,7 +15,7 @@ typedef struct {
     float snow_melt_rate;     // Height reduction per second
     bool auto_tractor;        // Auto summon tractor when mounds are big
     float auto_tractor_thresh;// Height threshold for auto tractor
-    int panel_height;         // 0 = auto-detect, or >0 (e.g. 40)
+    int panel_height;         // -1 = auto-detect, 0 = top bar / bottom edge (0px), >0 = bottom bar height (e.g. 40)
     float panel_offset_y;     // Vertical offset in pixels (e.g. +6px for rounded dock margin)
     bool panel_at_top;        // false = bottom, true = top
     int target_fps;           // default 40

@@ -36,6 +36,7 @@ void layer_manager_set_enabled(bool enabled);
 void layer_manager_set_season(const char *name);
 void layer_manager_trigger_action(const char *action);
 void layer_manager_update_fullscreen(void);
+void layer_manager_apply_panel_height(int panel_h);
 void layer_manager_destroy(void);
 void layer_window_update_input_region(LayerWindow *lwin);
 float layer_calculate_target_bar_y(int height, int bar_h, bool is_fullscreen);

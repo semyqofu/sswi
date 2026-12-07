@@ -178,6 +178,24 @@ static void handle_client_command(int client_fd, const char *cmd) {
             }
         }
         g_snprintf(response, sizeof(response), "OK: Panel offset set to +%.1f px\n", off);
+    } else if (strncmp(cmd, "PANEL:", 6) == 0) {
+        const char *val = cmd + 6;
+        while (*val == ' ') val++;
+        int ph = -1;
+        if (g_ascii_strcasecmp(val, "auto") == 0) {
+            ph = -1;
+        } else {
+            ph = atoi(val);
+            if (ph < -1) ph = -1;
+            if (ph > 200) ph = 200;
+        }
+        layer_manager_apply_panel_height(ph);
+        tray_rebuild_menu();
+        if (ph < 0) {
+            g_snprintf(response, sizeof(response), "OK: Panel height set to auto-detect\n");
+        } else {
+            g_snprintf(response, sizeof(response), "OK: Panel height set to %d px\n", ph);
+        }
     } else if (strncmp(cmd, "WIND:", 5) == 0) {
         float w = parse_float_safe(cmd + 5);
         g_config.wind = w;

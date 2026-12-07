@@ -178,6 +178,7 @@ bind = $mainMod SHIFT, C, exec, sswi --clear
 | `sswi --speed <float>` | Множитель скорости (`0.4` .. `2.0`) |
 | `sswi --fountain <0-4>` | Высота взмаха частиц вверх (`0`: выкл, `1`: ~150px … `4`: ~600px) |
 | `sswi --fps <0\|30\|40\|60>` | Целевой FPS (`0` = нативная герцовка каждого монитора / VSync) |
+| `sswi --panel <px\|auto>` | Высота нижней панели (`0` — если панель сверху / у нижней кромки, `auto` — авто) |
 | `sswi --offset <N>` | Смещение базовой линии панели вниз в пикселях (например `6` для скруглённых доков) |
 
 ---
@@ -199,7 +200,7 @@ snow_max_height=26
 snow_melt_rate=0.02
 auto_tractor=true
 auto_tractor_thresh=18
-panel_height=40
+panel_height=40         # -1 = авто-детект, 0 = панель сверху (у нижней кромки), >0 = высота панели
 panel_offset_y=6
 panel_at_top=false
 target_fps=0

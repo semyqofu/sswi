@@ -216,31 +216,7 @@ static void on_panel_offset_changed(GtkRadioMenuItem *item, gpointer user_data) 
 static void on_panel_height_changed(GtkRadioMenuItem *item, gpointer user_data) {
     if (!gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(item))) return;
     int panel_h = GPOINTER_TO_INT(user_data);
-    g_config.panel_height = panel_h;
-    config_save(&g_config);
-    SSWI_LOG("Panel height set to: %d px", panel_h);
-
-    for (GList *l = g_layer_mgr.windows; l != NULL; l = l->next) {
-        LayerWindow *lwin = (LayerWindow*)l->data;
-        if (!lwin) continue;
-        int bar_y = 0, bar_h = 0;
-        if (panel_h > 0) {
-            bar_h = panel_h;
-            bar_y = lwin->height - bar_h;
-        } else {
-            utils_detect_bar(lwin->monitor_model, lwin->height, &bar_y, &bar_h);
-        }
-        lwin->bar_y = (float)bar_y;
-        lwin->bar_h = bar_h;
-
-        float target = layer_calculate_target_bar_y(lwin->height, bar_h, lwin->is_fullscreen);
-
-        if (lwin->season_inst) {
-            lwin->season_inst->target_bar_y = target;
-            lwin->season_inst->ops->resize(lwin->season_inst, lwin->width, lwin->height, target, bar_h);
-        }
-        layer_window_update_input_region(lwin);
-    }
+    layer_manager_apply_panel_height(panel_h);
 }
 
 static void on_open_config(GtkMenuItem *item, gpointer user_data) {
@@ -722,15 +698,16 @@ void tray_rebuild_menu(void) {
     gtk_menu_item_set_submenu(GTK_MENU_ITEM(item_panel), panel_menu);
 
     GSList *panel_group = NULL;
-    int panel_options[] = {0, 40, 50, 63, 80};
+    int panel_options[] = {-1, 0, 40, 50, 63, 80};
     const char *panel_labels[] = {
         "Авто-определение (Hyprland / Quickshell)",
+        "0 px (Панель сверху / У нижней кромки)",
         "40 px (Компактная панель)",
         "50 px (Стандартная Waybar)",
         "63 px (end4 Quickshell Bar)",
         "80 px (Крупная панель / Док)"
     };
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < 6; i++) {
         GtkWidget *radio = gtk_radio_menu_item_new_with_label(panel_group, panel_labels[i]);
         panel_group = gtk_radio_menu_item_get_group(GTK_RADIO_MENU_ITEM(radio));
         if (g_config.panel_height == panel_options[i]) {

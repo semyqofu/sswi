@@ -16,13 +16,21 @@ void utils_make_window_click_through(GtkWidget *window) {
 }
 
 bool utils_detect_bar(const char *monitor_name, int mon_height, int *out_bar_y, int *out_bar_h) {
-    // If user explicitly configured panel height > 0, respect it
+    // 0 px explicitly means top bar / no bottom bar -> anchor effects cleanly at bottom bezel
+    if (g_config.panel_height == 0) {
+        *out_bar_h = 0;
+        *out_bar_y = mon_height - 6;
+        return true;
+    }
+
+    // Explicit bottom bar height > 0
     if (g_config.panel_height > 0) {
         *out_bar_h = g_config.panel_height;
         *out_bar_y = g_config.panel_at_top ? (int)g_config.panel_offset_y : (mon_height - *out_bar_h + (int)g_config.panel_offset_y);
         return true;
     }
 
+    // < 0: Auto-detect Hyprland layer surfaces
     FILE *fp = popen("hyprctl layers 2>/dev/null", "r");
     if (!fp) {
         *out_bar_h = 40;
@@ -47,12 +55,14 @@ bool utils_detect_bar(const char *monitor_name, int mon_height, int *out_bar_y, 
                 int x, y, w, h;
                 char *p = strstr(line, "xywh:");
                 if (p && sscanf(p, "xywh: %d %d %d %d", &x, &y, &w, &h) == 4) {
-                    detected_h = h;
-                    // In Hyprland, y is global virtual coordinate; relative to monitor bottom:
+                    // In Hyprland, y is global virtual coordinate; check whether bar sits at bottom or top
                     if (y >= mon_height / 2) {
+                        detected_h = h;
                         detected_y = mon_height - h + (int)g_config.panel_offset_y;
                     } else {
-                        detected_y = (int)g_config.panel_offset_y; // top bar
+                        // Top bar detected -> sit snow/leaves/meadow cleanly at bottom screen edge (0 px bar)
+                        detected_h = 0;
+                        detected_y = mon_height - 6;
                     }
                     found = true;
                     if (monitor_name && strcmp(cur_mon, monitor_name) == 0) {

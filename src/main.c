@@ -30,6 +30,7 @@ static void print_usage(const char *prog) {
     printf("Settings Overrides:\n");
     printf("  --density <1-6>      Set snowfall/foliage density (1:Zen(25), 2:Very Light(50), 3:Light(100), 4:Med(200), 5:Heavy(400), 6:Blizzard(800))\n");
     printf("  --flakes <N>         Set exact number of particles (e.g. 15, 30, 80)\n");
+    printf("  --panel <px|auto>    Set bottom bar height in px (0 = top bar / bottom edge, auto = detect)\n");
     printf("  --offset <N>         Set vertical bar offset (default 6 for end4pc rounded dock)\n");
     printf("  --fps <N>            Set target FPS (0: Monitor Native / VSync, 30, 40, 60)\n");
     printf("  --fountain <0-4>     Set particle flick fountain height (0:Off, 1:Low, 2:Med, 3:High, 4:Max)\n");
@@ -207,6 +208,17 @@ int main(int argc, char **argv) {
         if (strcmp(arg, "--offset") == 0 && argc > 2) {
             char cmd[64];
             snprintf(cmd, sizeof(cmd), "OFFSET:%s", argv[2]);
+            if (ipc_send_command(cmd, resp, sizeof(resp))) {
+                printf("%s", resp);
+                return 0;
+            } else {
+                fprintf(stderr, "Error: SSWI daemon is not running.\n");
+                return 1;
+            }
+        }
+        if ((strcmp(arg, "--panel") == 0 || strcmp(arg, "--panel-height") == 0) && argc > 2) {
+            char cmd[64];
+            snprintf(cmd, sizeof(cmd), "PANEL:%s", argv[2]);
             if (ipc_send_command(cmd, resp, sizeof(resp))) {
                 printf("%s", resp);
                 return 0;
