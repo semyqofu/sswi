@@ -48,6 +48,7 @@ install: $(TARGET)
 	install -m 644 assets/sswi.desktop $(DESTDIR)/usr/share/applications/ 2>/dev/null || true
 	install -d $(DESTDIR)/usr/share/icons/hicolor/scalable/apps
 	install -m 644 assets/icons/sswi.svg $(DESTDIR)/usr/share/icons/hicolor/scalable/apps/sswi.svg 2>/dev/null || true
+	@gtk-update-icon-cache -q -f -t $(DESTDIR)/usr/share/icons/hicolor 2>/dev/null || true
 
 uninstall:
 	rm -f $(DESTDIR)$(BINDIR)/$(TARGET)
@@ -61,6 +62,7 @@ user-install: $(TARGET)
 	install -m 644 assets/sswi.desktop $(HOME)/.local/share/applications/ 2>/dev/null || true
 	install -d $(HOME)/.local/share/icons/hicolor/scalable/apps
 	install -m 644 assets/icons/sswi.svg $(HOME)/.local/share/icons/hicolor/scalable/apps/sswi.svg 2>/dev/null || true
+	@gtk-update-icon-cache -q -f -t $(HOME)/.local/share/icons/hicolor 2>/dev/null || true
 	install -d $(HOME)/.config/systemd/user
 	install -m 644 assets/sswi.service $(HOME)/.config/systemd/user/ 2>/dev/null || true
 	@systemctl --user daemon-reload >/dev/null 2>&1 || true

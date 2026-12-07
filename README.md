@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/icons/sswi.svg" width="140" alt="SSWI Logo" />
+</p>
+
 # SSWI — System Season Weather Interactive
 
 **SSWI** — лёгкий нативный оверлей на языке **C (C11)** для **Wayland** (`Hyprland` и других композиторов с поддержкой `wlr-layer-shell`), добавляющий на рабочий стол живые сезонные погодные эффекты, интерактив прямо на нижней панели и управление через системный трей (`StatusNotifierItem`) или консоль (IPC CLI).

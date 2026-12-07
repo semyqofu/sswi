@@ -1,31 +1,437 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#1E293B"/>
-      <stop offset="100%" stop-color="#0F172A"/>
+    <!-- M3 Expressive Surface & Tonal Container Gradients -->
+    <linearGradient id="m3SurfaceBase" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FDFBFF"/>
+      <stop offset="100%" stop-color="#F2EFF7"/>
     </linearGradient>
-    <linearGradient id="snow" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#FFFFFF"/>
-      <stop offset="100%" stop-color="#93C5FD"/>
+
+    <!-- Seasonal Tonal Containers -->
+    <linearGradient id="winterTileBg" x1="15%" y1="15%" x2="85%" y2="85%">
+      <stop offset="0%" stop-color="#D7F2FF"/>
+      <stop offset="100%" stop-color="#BCE6FE"/>
     </linearGradient>
+    <linearGradient id="springTileBg" x1="85%" y1="15%" x2="15%" y2="85%">
+      <stop offset="0%" stop-color="#FFE6F0"/>
+      <stop offset="100%" stop-color="#FFD1E3"/>
+    </linearGradient>
+    <linearGradient id="summerTileBg" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#FBFBD0"/>
+      <stop offset="100%" stop-color="#DDF6B8"/>
+    </linearGradient>
+    <linearGradient id="autumnTileBg" x1="80%" y1="0%" x2="20%" y2="100%">
+      <stop offset="0%" stop-color="#EEF2F8"/>
+      <stop offset="100%" stop-color="#DAE3F0"/>
+    </linearGradient>
+
+    <!-- Winter Tonal Palette (userSpaceOnUse so vertical spine strokes render cleanly) -->
+    <linearGradient id="snowTonalMain" gradientUnits="userSpaceOnUse" x1="0" y1="-15" x2="0" y2="-185">
+      <stop offset="0%" stop-color="#00688B"/>
+      <stop offset="55%" stop-color="#008BB8"/>
+      <stop offset="100%" stop-color="#19B5E6"/>
+    </linearGradient>
+    <linearGradient id="snowTonalInner" gradientUnits="userSpaceOnUse" x1="0" y1="-20" x2="0" y2="-182">
+      <stop offset="0%" stop-color="#9BE7FF"/>
+      <stop offset="100%" stop-color="#FFFFFF"/>
+    </linearGradient>
+
+    <!-- Spring Sakura Tonal Palette -->
+    <linearGradient id="sakuraTonalA" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFF2F8"/>
+      <stop offset="45%" stop-color="#FF9CC8"/>
+      <stop offset="100%" stop-color="#F0569C"/>
+    </linearGradient>
+    <linearGradient id="sakuraTonalB" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FFAED2"/>
+      <stop offset="100%" stop-color="#E13A85"/>
+    </linearGradient>
+
+    <!-- Summer Meadow & Butterfly Tonal Palette -->
+    <linearGradient id="meadowBackTonal" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#8BD435"/>
+      <stop offset="100%" stop-color="#589319"/>
+    </linearGradient>
+    <linearGradient id="meadowFrontTonal" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#69A820"/>
+      <stop offset="100%" stop-color="#3E6B10"/>
+    </linearGradient>
+    <linearGradient id="monarchTonal" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFD038"/>
+      <stop offset="55%" stop-color="#FB7B1D"/>
+      <stop offset="100%" stop-color="#DF540B"/>
+    </linearGradient>
+    <linearGradient id="blueWingTonal" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#BAE6FD"/>
+      <stop offset="55%" stop-color="#2BB5F4"/>
+      <stop offset="100%" stop-color="#0277BD"/>
+    </linearGradient>
+
+    <!-- Autumn Leaf Tonal Palette -->
+    <linearGradient id="leafCrimsonTonal" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#DF3B36"/>
+      <stop offset="100%" stop-color="#9A1B1B"/>
+    </linearGradient>
+    <linearGradient id="leafOrangeTonal" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF973D"/>
+      <stop offset="100%" stop-color="#D45011"/>
+    </linearGradient>
+    <linearGradient id="leafGoldTonal" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFE14D"/>
+      <stop offset="100%" stop-color="#D49408"/>
+    </linearGradient>
+
+    <!-- M3 Expressive Asymmetric Tile Paths (concentric 96px outer radius, 28px inner radii) -->
+    <!-- Top-Left Tile: x 38..250, y 38..250 -->
+    <path id="tileTLPath" d="M 134 38 L 222 38 A 28 28 0 0 1 250 66 L 250 222 A 28 28 0 0 1 222 250 L 66 250 A 28 28 0 0 1 38 222 L 38 134 A 96 96 0 0 1 134 38 Z"/>
+    <!-- Top-Right Tile: x 262..474, y 38..250 -->
+    <path id="tileTRPath" d="M 290 38 L 378 38 A 96 96 0 0 1 474 134 L 474 222 A 28 28 0 0 1 446 250 L 290 250 A 28 28 0 0 1 262 222 L 262 66 A 28 28 0 0 1 290 38 Z"/>
+    <!-- Bottom-Right Tile: x 262..474, y 262..474 -->
+    <path id="tileBRPath" d="M 290 262 L 446 262 A 28 28 0 0 1 474 290 L 474 378 A 96 96 0 0 1 378 474 L 290 474 A 28 28 0 0 1 262 446 L 262 290 A 28 28 0 0 1 290 262 Z"/>
+    <!-- Bottom-Left Tile: x 38..250, y 262..474 -->
+    <path id="tileBLPath" d="M 66 262 L 222 262 A 28 28 0 0 1 250 290 L 250 446 A 28 28 0 0 1 222 474 L 134 474 A 96 96 0 0 1 38 378 L 38 290 A 28 28 0 0 1 66 262 Z"/>
+
+    <clipPath id="clipTileTL"><use href="#tileTLPath"/></clipPath>
+    <clipPath id="clipTileTR"><use href="#tileTRPath"/></clipPath>
+    <clipPath id="clipTileBR"><use href="#tileBRPath"/></clipPath>
+    <clipPath id="clipTileBL"><use href="#tileBLPath"/></clipPath>
+
+    <!-- Reusable M3 Expressive Symbols (soft rounded silhouettes, tonal depth, no harsh outlines) -->
+    <!-- M3 Expressive 4-point Sparkle -->
+    <path id="m3-sparkle" d="M 0 -11 C 1.8 -3.5 3.5 -1.8 11 0 C 3.5 1.8 1.8 3.5 0 11 C -1.8 3.5 -3.5 1.8 -11 0 C -3.5 -1.8 -1.8 -3.5 0 -11 Z"/>
+
+    <!-- Plump Sakura Petal -->
+    <g id="m3-sakura-petal">
+      <path d="M 0 14 C -10 8 -13 -4 -7 -13 C -4 -16 -1 -14 0 -10 C 1 -14 4 -16 7 -13 C 13 -4 10 8 0 14 Z" fill="url(#sakuraTonalA)"/>
+      <path d="M 0 10 C -3 4 -3 -2 -1 -7" fill="none" stroke="#FFF5FA" stroke-width="1.6" stroke-linecap="round" opacity="0.8"/>
+    </g>
+
+    <!-- Expressive Soft-Lobed Maple Leaf -->
+    <g id="m3-maple-leaf">
+      <path d="M 0 14 L 0 21" stroke="#9A1B1B" stroke-width="2.8" stroke-linecap="round"/>
+      <path d="M 0 -18 C 2 -18 4 -12 5 -10 C 7 -11 11 -13 12 -11 C 13 -9 9 -5 9 -3 C 12 -3 17 -4 18 -1 C 19 2 13 4 12 6 C 14 8 15 10 13 11 C 11 12 6 9 4 9 C 4 12 5 15 3 15 C 1 15 1 13 0 13 C -1 13 -1 15 -3 15 C -5 15 -4 12 -4 9 C -6 9 -11 12 -13 11 C -15 10 -14 8 -12 6 C -13 4 -19 2 -18 -1 C -17 -4 -12 -3 -9 -3 C -9 -5 -13 -9 -12 -11 C -11 -13 -7 -11 -5 -10 C -4 -12 -2 -18 0 -18 Z" fill="url(#leafCrimsonTonal)"/>
+      <path d="M 0 12 L 0 -12 M 0 4 L 11 0 M 0 4 L -11 0 M 0 -2 L 7 -8 M 0 -2 L -7 -8" fill="none" stroke="#FECACA" stroke-width="1.4" stroke-linecap="round" opacity="0.55"/>
+    </g>
+
+    <!-- Expressive Plump Oak Leaf -->
+    <g id="m3-oak-leaf">
+      <path d="M 0 14 L 0 21" stroke="#B43F0E" stroke-width="2.8" stroke-linecap="round"/>
+      <path d="M 0 -18 C 4 -18 6 -14 4 -11 C 8 -11 11 -8 8 -4 C 12 -3 13 2 8 4 C 11 6 10 11 5 12 C 5 15 2 16 0 16 C -2 16 -5 15 -5 12 C -10 11 -11 6 -8 4 C -13 2 -12 -3 -8 -4 C -11 -8 -8 -11 -4 -11 C -6 -14 -4 -18 0 -18 Z" fill="url(#leafOrangeTonal)"/>
+      <path d="M 0 14 L 0 -13 M 0 6 L 5 3 M 0 6 L -5 3 M 0 -2 L 6 -5 M 0 -2 L -6 -5" fill="none" stroke="#FFEDD5" stroke-width="1.4" stroke-linecap="round" opacity="0.65"/>
+    </g>
+
+    <!-- Expressive Smooth Birch Leaf -->
+    <g id="m3-birch-leaf">
+      <path d="M 0 13 L 0 19" stroke="#9C6B05" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M 0 -16 C 6 -10 12 -3 11 5 C 10 11 5 14 0 14 C -5 14 -10 11 -11 5 C -12 -3 -6 -10 0 -16 Z" fill="url(#leafGoldTonal)"/>
+      <path d="M 0 12 L 0 -11 M 0 5 L 6 2 M 0 5 L -6 2 M 0 -1 L 5 -4 M 0 -1 L -5 -4" fill="none" stroke="#FEF9C3" stroke-width="1.4" stroke-linecap="round" opacity="0.72"/>
+    </g>
+
+    <!-- Expressive Scalloped Yellow Bloom (M3 Flower/Cookie silhouette) -->
+    <g id="m3-yellow-flower">
+      <g fill="#FACC15">
+        <circle cx="0" cy="-9" r="5.2"/>
+        <circle cx="6.4" cy="-6.4" r="5.2"/>
+        <circle cx="9" cy="0" r="5.2"/>
+        <circle cx="6.4" cy="6.4" r="5.2"/>
+        <circle cx="0" cy="9" r="5.2"/>
+        <circle cx="-6.4" cy="6.4" r="5.2"/>
+        <circle cx="-9" cy="0" r="5.2"/>
+        <circle cx="-6.4" cy="-6.4" r="5.2"/>
+      </g>
+      <circle cx="0" cy="0" r="6" fill="#EA580C"/>
+      <circle cx="-1.5" cy="-1.5" r="2.2" fill="#FED7AA" opacity="0.8"/>
+    </g>
+
+    <!-- Expressive Soft Daisy -->
+    <g id="m3-daisy">
+      <g fill="#FFFFFF">
+        <ellipse cx="0" cy="-8" rx="3.4" ry="5.8"/>
+        <ellipse cx="0" cy="-8" rx="3.4" ry="5.8" transform="rotate(45)"/>
+        <ellipse cx="0" cy="-8" rx="3.4" ry="5.8" transform="rotate(90)"/>
+        <ellipse cx="0" cy="-8" rx="3.4" ry="5.8" transform="rotate(135)"/>
+        <ellipse cx="0" cy="-8" rx="3.4" ry="5.8" transform="rotate(180)"/>
+        <ellipse cx="0" cy="-8" rx="3.4" ry="5.8" transform="rotate(225)"/>
+        <ellipse cx="0" cy="-8" rx="3.4" ry="5.8" transform="rotate(270)"/>
+        <ellipse cx="0" cy="-8" rx="3.4" ry="5.8" transform="rotate(315)"/>
+      </g>
+      <circle cx="0" cy="0" r="5" fill="#F59E0B"/>
+      <circle cx="-1.2" cy="-1.2" r="2" fill="#FEF08A" opacity="0.85"/>
+    </g>
   </defs>
-  <rect width="64" height="64" rx="14" fill="url(#bg)"/>
-  <!-- Snowflake Center -->
-  <g stroke="url(#snow)" stroke-width="2.5" stroke-linecap="round">
-    <line x1="32" y1="12" x2="32" y2="52"/>
-    <line x1="14.68" y1="22" x2="49.32" y2="42"/>
-    <line x1="14.68" y1="42" x2="49.32" y2="22"/>
-    <!-- Snowflake branches -->
-    <path d="M 32 18 L 28 22 M 32 18 L 36 22"/>
-    <path d="M 32 46 L 28 42 M 32 46 L 36 42"/>
-    <path d="M 20.74 25.5 L 19 30.5 M 20.74 25.5 L 25 28"/>
-    <path d="M 43.26 38.5 L 39 36 M 43.26 38.5 L 45 33.5"/>
-    <path d="M 20.74 38.5 L 25 36 M 20.74 38.5 L 19 33.5"/>
-    <path d="M 43.26 25.5 L 45 30.5 M 43.26 25.5 L 39 28"/>
+
+  <!-- ==================== M3 EXPRESSIVE OUTER SQUIRCLE SURFACE ==================== -->
+  <rect x="24" y="24" width="464" height="464" rx="110" ry="110" fill="url(#m3SurfaceBase)" stroke="#CAC4D0" stroke-width="3"/>
+
+  <!-- ==================== 1. TOP-LEFT: WINTER (EXPRESSIVE ROUNDED SNOWFLAKE) ==================== -->
+  <g clip-path="url(#clipTileTL)">
+    <use href="#tileTLPath" fill="url(#winterTileBg)"/>
+
+    <!-- Tonal soft snow circles & M3 4-point sparkles -->
+    <circle cx="110" cy="202" r="8" fill="#FFFFFF" opacity="0.65"/>
+    <circle cx="212" cy="86" r="6" fill="#FFFFFF" opacity="0.72"/>
+    <circle cx="80" cy="140" r="5" fill="#7DD3FC" opacity="0.5"/>
+    <use href="#m3-sparkle" transform="translate(190, 74) scale(1.05)" fill="#0284C7" opacity="0.75"/>
+    <use href="#m3-sparkle" transform="translate(76, 194) scale(0.9)" fill="#0284C7" opacity="0.7"/>
+    <use href="#m3-sparkle" transform="translate(222, 134) scale(0.7)" fill="#FFFFFF" opacity="0.95"/>
+    <use href="#m3-sparkle" transform="translate(122, 92) scale(0.75)" fill="#FFFFFF" opacity="0.95"/>
+
+    <!-- Plump, rounded-pill crystalline snowflake branch (rotated -45° around 242,242) -->
+    <g transform="translate(242, 242) rotate(-45)">
+      <!-- Tonal soft drop shadow -->
+      <g transform="translate(0, 4)" stroke="#0284C7" stroke-linecap="round" stroke-linejoin="round" opacity="0.14" fill="none">
+        <line x1="0" y1="-18" x2="0" y2="-182" stroke-width="21"/>
+        <path d="M 0 -56 L 34 -88 M 0 -56 L -34 -88" stroke-width="17"/>
+        <path d="M 0 -112 L 56 -166 M 0 -112 L -56 -166" stroke-width="19"/>
+      </g>
+
+      <!-- Main rounded-pill crystal arms -->
+      <g stroke="url(#snowTonalMain)" stroke-linecap="round" stroke-linejoin="round" fill="none">
+        <!-- Central spine -->
+        <line x1="0" y1="-18" x2="0" y2="-182" stroke-width="21"/>
+        <!-- Inner symmetric V-arms -->
+        <path d="M 0 -56 L 34 -88 M 0 -56 L -34 -88" stroke-width="17"/>
+        <!-- Outer large symmetric V-arms -->
+        <path d="M 0 -112 L 56 -166 M 0 -112 L -56 -166" stroke-width="19"/>
+        <!-- Rounded side-barbs on outer arms -->
+        <path d="M 30 -140 L 32 -162 M 35 -135 L 57 -133" stroke-width="11"/>
+        <path d="M -30 -140 L -32 -162 M -35 -135 L -57 -133" stroke-width="11"/>
+        <!-- Tip chevrons -->
+        <path d="M 0 -150 L 21 -170 M 0 -150 L -21 -170" stroke-width="12"/>
+      </g>
+
+      <!-- Tactile inner highlight pills (tonal contrast without outlines) -->
+      <g stroke="url(#snowTonalInner)" stroke-linecap="round" fill="none" opacity="0.92">
+        <line x1="0" y1="-22" x2="0" y2="-178" stroke-width="7.5"/>
+        <path d="M 3 -59 L 32 -86 M -3 -59 L -32 -86" stroke-width="5.8"/>
+        <path d="M 4 -116 L 54 -164 M -4 -116 L -54 -164" stroke-width="6.5"/>
+      </g>
+
+      <!-- Rounded M3 crystal joint badges -->
+      <circle cx="0" cy="-112" r="7.5" fill="#FFFFFF"/>
+      <circle cx="0" cy="-112" r="3.8" fill="#008BB8"/>
+      <circle cx="0" cy="-56" r="6" fill="#FFFFFF"/>
+      <circle cx="0" cy="-56" r="2.8" fill="#008BB8"/>
+    </g>
   </g>
-  <!-- Mini orange tractor silhouette -->
-  <path d="M 36 46 L 46 46 A 4 4 0 0 1 50 50 L 50 52 L 34 52 Z" fill="#F97316"/>
-  <rect x="36" y="42" width="6" height="4" fill="#F97316"/>
-  <circle cx="37" cy="52" r="3" fill="#334155" stroke="#FDE047" stroke-width="1"/>
-  <circle cx="47" cy="52" r="2.2" fill="#334155" stroke="#FDE047" stroke-width="0.8"/>
+
+  <!-- ==================== 2. TOP-RIGHT: SPRING (M3 SAKURA BLOSSOM & PETALS) ==================== -->
+  <g clip-path="url(#clipTileTR)">
+    <use href="#tileTRPath" fill="url(#springTileBg)"/>
+
+    <!-- Playful soft dotted breeze ribbon -->
+    <path d="M 272 72 C 322 76 352 108 350 150 C 348 190 384 218 430 218" fill="none" stroke="#F472B6" stroke-width="3" stroke-dasharray="2 10" stroke-linecap="round" opacity="0.45"/>
+
+    <!-- Plump drifting sakura petals (no harsh outlines) -->
+    <use href="#m3-sakura-petal" transform="translate(302, 74) rotate(-28) scale(1.12)"/>
+    <use href="#m3-sakura-petal" transform="translate(352, 84) rotate(32) scale(0.95)"/>
+    <use href="#m3-sakura-petal" transform="translate(296, 126) rotate(52) scale(0.9)"/>
+    <use href="#m3-sakura-petal" transform="translate(334, 118) rotate(-18) scale(0.84)"/>
+    <use href="#m3-sakura-petal" transform="translate(422, 132) rotate(42) scale(1.06)"/>
+    <use href="#m3-sakura-petal" transform="translate(294, 174) rotate(-52) scale(0.96)"/>
+    <use href="#m3-sakura-petal" transform="translate(334, 186) rotate(18) scale(0.96)"/>
+    <use href="#m3-sakura-petal" transform="translate(418, 190) rotate(-35) scale(1.08)"/>
+    <use href="#m3-sakura-petal" transform="translate(288, 224) rotate(72) scale(0.92)"/>
+    <use href="#m3-sakura-petal" transform="translate(332, 226) rotate(-8) scale(1.08)"/>
+    <use href="#m3-sakura-petal" transform="translate(382, 228) rotate(58) scale(1.0)"/>
+    <use href="#m3-sakura-petal" transform="translate(432, 224) rotate(-65) scale(0.9)"/>
+
+    <!-- Expressive plump 5-petal Sakura Flower (M3 soft rounded lobes) -->
+    <g transform="translate(380, 152) rotate(12)">
+      <!-- Tonal shadow backing -->
+      <g transform="translate(0, 3)" fill="#DB2777" opacity="0.18">
+        <circle cx="0" cy="-18" r="11"/>
+        <circle cx="17" cy="-6" r="11"/>
+        <circle cx="11" cy="15" r="11"/>
+        <circle cx="-11" cy="15" r="11"/>
+        <circle cx="-17" cy="-6" r="11"/>
+      </g>
+      <g fill="url(#sakuraTonalB)">
+        <path d="M 0 0 C -11 -10 -14 -24 -5 -28 C -2 -29 0 -25 0 -22 C 0 -25 2 -29 5 -28 C 14 -24 11 -10 0 0 Z"/>
+        <path d="M 0 0 C -11 -10 -14 -24 -5 -28 C -2 -29 0 -25 0 -22 C 0 -25 2 -29 5 -28 C 14 -24 11 -10 0 0 Z" transform="rotate(72)"/>
+        <path d="M 0 0 C -11 -10 -14 -24 -5 -28 C -2 -29 0 -25 0 -22 C 0 -25 2 -29 5 -28 C 14 -24 11 -10 0 0 Z" transform="rotate(144)"/>
+        <path d="M 0 0 C -11 -10 -14 -24 -5 -28 C -2 -29 0 -25 0 -22 C 0 -25 2 -29 5 -28 C 14 -24 11 -10 0 0 Z" transform="rotate(216)"/>
+        <path d="M 0 0 C -11 -10 -14 -24 -5 -28 C -2 -29 0 -25 0 -22 C 0 -25 2 -29 5 -28 C 14 -24 11 -10 0 0 Z" transform="rotate(288)"/>
+      </g>
+      <!-- Friendly rounded stamens -->
+      <circle cx="0" cy="-9" r="2" fill="#FFFBEB"/>
+      <circle cx="8.6" cy="-2.8" r="2" fill="#FFFBEB"/>
+      <circle cx="5.3" cy="7.3" r="2" fill="#FFFBEB"/>
+      <circle cx="-5.3" cy="7.3" r="2" fill="#FFFBEB"/>
+      <circle cx="-8.6" cy="-2.8" r="2" fill="#FFFBEB"/>
+      <circle cx="0" cy="0" r="5.5" fill="#9D174D"/>
+      <circle cx="0" cy="0" r="2.6" fill="#FDE047"/>
+    </g>
+
+    <!-- Soft pollen pills & sparkle -->
+    <circle cx="326" cy="106" r="3" fill="#F472B6" opacity="0.65"/>
+    <circle cx="394" cy="108" r="3" fill="#EC4899" opacity="0.55"/>
+    <use href="#m3-sparkle" transform="translate(364, 204) scale(0.55)" fill="#FFFFFF" opacity="0.9"/>
+  </g>
+
+  <!-- ==================== 3. BOTTOM-RIGHT: SUMMER (MEADOW, FLOWERS, BUTTERFLIES) ==================== -->
+  <g clip-path="url(#clipTileBR)">
+    <use href="#tileBRPath" fill="url(#summerTileBg)"/>
+
+    <!-- Soft warm tonal sun sphere -->
+    <circle cx="310" cy="294" r="44" fill="#FDE047" opacity="0.4"/>
+    <circle cx="310" cy="294" r="22" fill="#FEF08A" opacity="0.65"/>
+
+    <!-- Plump rolling meadow hills -->
+    <path d="M 258 370 Q 316 344 374 360 Q 428 374 478 352 L 478 478 L 258 478 Z" fill="url(#meadowBackTonal)"/>
+
+    <!-- Rounded tactile grass blades along back hill -->
+    <g fill="#73B828">
+      <path d="M 276 368 Q 272 346 280 342 Q 282 356 286 368 Z"/>
+      <path d="M 326 356 Q 326 336 334 334 Q 334 348 338 358 Z"/>
+      <path d="M 392 362 Q 396 342 404 342 Q 400 356 402 364 Z"/>
+    </g>
+
+    <!-- Smooth rounded stems -->
+    <g fill="none" stroke="#3F6B12" stroke-width="3.5" stroke-linecap="round">
+      <path d="M 298 386 Q 294 358 298 332"/>
+      <path d="M 346 380 Q 349 352 346 324"/>
+      <path d="M 322 426 Q 318 406 322 390"/>
+      <path d="M 402 412 Q 404 392 402 378"/>
+      <path d="M 358 448 Q 356 432 358 418"/>
+    </g>
+
+    <!-- Front meadow hill -->
+    <path d="M 258 398 Q 320 380 378 396 Q 428 410 478 388 L 478 478 L 258 478 Z" fill="url(#meadowFrontTonal)"/>
+
+    <!-- Foreground soft rounded grass tufts -->
+    <g fill="#538D15">
+      <path d="M 268 424 Q 264 398 272 390 Q 274 408 278 424 Z"/>
+      <path d="M 284 412 Q 290 390 296 386 Q 292 402 294 414 Z"/>
+      <path d="M 332 404 Q 338 382 344 380 Q 340 394 342 406 Z"/>
+      <path d="M 374 408 Q 370 386 378 382 Q 378 396 383 408 Z"/>
+      <path d="M 300 452 Q 296 430 304 424 Q 304 440 310 452 Z"/>
+    </g>
+
+    <!-- Plump 3-leaf clover -->
+    <g transform="translate(290, 444)" fill="#A3E635">
+      <circle cx="-4.5" cy="-3.5" r="4.8"/>
+      <circle cx="4.5" cy="-3.5" r="4.8"/>
+      <circle cx="0" cy="4.5" r="4.8"/>
+    </g>
+
+    <!-- Two prominent scalloped yellow blooms -->
+    <use href="#m3-yellow-flower" transform="translate(298, 332) scale(1.16)"/>
+    <use href="#m3-yellow-flower" transform="translate(346, 324) scale(1.1)"/>
+
+    <!-- Expressive daisies & rounded blue cornflower -->
+    <use href="#m3-daisy" transform="translate(322, 390) scale(1.06)"/>
+    <use href="#m3-daisy" transform="translate(402, 378) scale(0.96)"/>
+    <g transform="translate(358, 418)">
+      <g fill="#3B82F6">
+        <circle cx="0" cy="-6.5" r="3.8"/>
+        <circle cx="6.2" cy="-2" r="3.8"/>
+        <circle cx="3.8" cy="5.3" r="3.8"/>
+        <circle cx="-3.8" cy="5.3" r="3.8"/>
+        <circle cx="-6.2" cy="-2" r="3.8"/>
+      </g>
+      <circle cx="0" cy="0" r="3.5" fill="#1E3A8A"/>
+    </g>
+
+    <!-- Main M3 Expressive Monarch Butterfly (tonal layering, plump rounded wings, no black outline) -->
+    <g transform="translate(416, 308) rotate(-22)">
+      <!-- Tonal dark umber outer wing frame -->
+      <path d="M -2 -2 C -15 -26 -36 -25 -34 -7 C -32 6 -16 7 -2 4 Z" fill="#451A03"/>
+      <path d="M 2 -2 C 15 -26 36 -25 34 -7 C 32 6 16 7 2 4 Z" fill="#451A03"/>
+      <path d="M -2 4 C -17 6 -27 15 -21 24 C -14 30 -3 21 -2 10 Z" fill="#451A03"/>
+      <path d="M 2 4 C 17 6 27 15 21 24 C 14 30 3 21 2 10 Z" fill="#451A03"/>
+
+      <!-- Vibrant inner orange-gold wing fills -->
+      <path d="M -3 -1 C -13 -20 -29 -19 -28 -7 C -27 2 -14 4 -3 2 Z" fill="url(#monarchTonal)"/>
+      <path d="M 3 -1 C 13 -20 29 -19 28 -7 C 27 2 14 4 3 2 Z" fill="url(#monarchTonal)"/>
+      <path d="M -3 6 C -14 7 -22 14 -17 20 C -12 24 -4 18 -3 10 Z" fill="url(#monarchTonal)"/>
+      <path d="M 3 6 C 14 7 22 14 17 20 C 12 24 4 18 3 10 Z" fill="url(#monarchTonal)"/>
+
+      <!-- Playful wing dots -->
+      <circle cx="-29" cy="-11" r="1.8" fill="#FFFBEB"/>
+      <circle cx="-30" cy="-5" r="1.5" fill="#FFFBEB"/>
+      <circle cx="29" cy="-11" r="1.8" fill="#FFFBEB"/>
+      <circle cx="30" cy="-5" r="1.5" fill="#FFFBEB"/>
+
+      <!-- Plump pill body & rounded antennae -->
+      <rect x="-3.2" y="-7" width="6.4" height="22" rx="3.2" fill="#29150B"/>
+      <circle cx="0" cy="-9.5" r="3.4" fill="#29150B"/>
+      <path d="M -1.5 -12 Q -6 -19 -10 -20 M 1.5 -12 Q 6 -19 10 -20" fill="none" stroke="#29150B" stroke-width="2" stroke-linecap="round"/>
+    </g>
+
+    <!-- Second smaller sky-blue butterfly (Голубянка) -->
+    <g transform="translate(374, 344) rotate(14) scale(0.64)">
+      <path d="M -2 -2 C -13 -22 -30 -21 -28 -6 C -26 5 -14 6 -2 3 Z" fill="#075985"/>
+      <path d="M 2 -2 C 13 -22 30 -21 28 -6 C 26 5 14 6 2 3 Z" fill="#075985"/>
+      <path d="M -2 3 C -15 5 -23 13 -17 20 C -11 25 -3 18 -2 9 Z" fill="#075985"/>
+      <path d="M 2 3 C 15 5 23 13 17 20 C 11 25 3 18 2 9 Z" fill="#075985"/>
+      <path d="M -3 -1 C -11 -16 -24 -16 -23 -5 C -22 2 -12 3 -3 2 Z" fill="url(#blueWingTonal)"/>
+      <path d="M 3 -1 C 11 -16 24 -16 23 -5 C 22 2 12 3 3 2 Z" fill="url(#blueWingTonal)"/>
+      <path d="M -3 5 C -12 6 -18 12 -14 17 C -9 20 -3 15 -3 8 Z" fill="url(#blueWingTonal)"/>
+      <path d="M 3 5 C 12 6 18 12 14 17 C 9 20 3 15 3 8 Z" fill="url(#blueWingTonal)"/>
+      <rect x="-2.8" y="-6" width="5.6" height="19" rx="2.8" fill="#0F172A"/>
+      <path d="M -1 -8 Q -5 -15 -8 -16 M 1 -8 Q 5 -15 8 -16" fill="none" stroke="#0F172A" stroke-width="2" stroke-linecap="round"/>
+    </g>
+
+    <!-- Warm sunlight sparkle -->
+    <use href="#m3-sparkle" transform="translate(324, 288) scale(0.65)" fill="#F59E0B" opacity="0.8"/>
+    <circle cx="436" cy="348" r="2.8" fill="#FACC15" opacity="0.85"/>
+  </g>
+
+  <!-- ==================== 4. BOTTOM-LEFT: AUTUMN (LEAVES & PILL RAIN) ==================== -->
+  <g clip-path="url(#clipTileBL)">
+    <use href="#tileBLPath" fill="url(#autumnTileBg)"/>
+
+    <!-- Back layer soft sky-blue rain pills -->
+    <g stroke="#38BDF8" stroke-width="4.2" stroke-linecap="round" opacity="0.5">
+      <line x1="112" y1="276" x2="106" y2="296"/>
+      <line x1="176" y1="274" x2="170" y2="294"/>
+      <line x1="234" y1="292" x2="228" y2="312"/>
+      <line x1="88" y1="344" x2="82" y2="364"/>
+      <line x1="158" y1="354" x2="152" y2="374"/>
+      <line x1="222" y1="366" x2="216" y2="386"/>
+      <line x1="126" y1="408" x2="120" y2="428"/>
+      <line x1="194" y1="418" x2="188" y2="438"/>
+    </g>
+
+    <!-- Expressive rounded-lobe autumn leaves -->
+    <use href="#m3-birch-leaf" transform="translate(88, 290) rotate(-18) scale(1.12)"/>
+    <use href="#m3-birch-leaf" transform="translate(174, 292) rotate(12) scale(1.06)"/>
+    <use href="#m3-maple-leaf" transform="translate(132, 320) rotate(-32) scale(1.14)"/>
+    <use href="#m3-oak-leaf" transform="translate(94, 342) rotate(-42) scale(1.08)"/>
+    <use href="#m3-oak-leaf" transform="translate(162, 346) rotate(22) scale(1.1)"/>
+    <use href="#m3-maple-leaf" transform="translate(212, 336) rotate(16) scale(1.04)"/>
+    <use href="#m3-birch-leaf" transform="translate(182, 386) rotate(-25) scale(1.14)"/>
+    <use href="#m3-maple-leaf" transform="translate(138, 400) rotate(48) scale(1.08)"/>
+    <use href="#m3-oak-leaf" transform="translate(218, 398) rotate(-15) scale(0.98)"/>
+    <use href="#m3-maple-leaf" transform="translate(186, 434) rotate(-68) scale(1.02)"/>
+    <use href="#m3-oak-leaf" transform="translate(228, 438) rotate(28) scale(0.9)"/>
+
+    <!-- Foreground tactile M3 pill rain streaks -->
+    <g stroke="#0F4C5C" stroke-width="5.2" stroke-linecap="round" opacity="0.88">
+      <line x1="128" y1="278" x2="123" y2="294"/>
+      <line x1="154" y1="276" x2="150" y2="288"/>
+      <line x1="204" y1="282" x2="199" y2="298"/>
+      <line x1="234" y1="290" x2="230" y2="304"/>
+      <line x1="130" y1="350" x2="125" y2="366"/>
+      <line x1="194" y1="356" x2="190" y2="370"/>
+      <line x1="108" y1="370" x2="103" y2="386"/>
+      <line x1="162" y1="378" x2="158" y2="392"/>
+      <line x1="236" y1="364" x2="231" y2="380"/>
+      <line x1="158" y1="422" x2="153" y2="438"/>
+      <line x1="208" y1="416" x2="203" y2="432"/>
+    </g>
+
+    <!-- Plump raindrop pearls -->
+    <path d="M 102 314 C 98 320 98 325 102 325 C 106 325 106 320 102 314 Z" fill="#0F4C5C" opacity="0.88"/>
+    <path d="M 236 322 C 232 328 232 333 236 333 C 240 333 240 328 236 322 Z" fill="#0F4C5C" opacity="0.88"/>
+    <path d="M 178 412 C 174 418 174 423 178 423 C 182 423 182 418 178 412 Z" fill="#0F4C5C" opacity="0.88"/>
+  </g>
+
+  <!-- ==================== 5. M3 EXPRESSIVE CENTRAL HUB BADGE ==================== -->
+  <!-- 4-petal expressive clover/star hub connecting the 4 seasonal tiles -->
+  <g transform="translate(256, 256)">
+    <path d="M 0 -24 C 8 -24 12 -12 24 0 C 12 12 8 24 0 24 C -8 24 -12 12 -24 0 C -12 -12 -8 -24 0 -24 Z" fill="#FCF8FF"/>
+    <path d="M 0 -18 C 5 -18 8 -8 18 0 C 8 8 5 18 0 18 C -5 18 -8 8 -18 0 C -8 -8 -5 -18 0 -18 Z" fill="#49454F"/>
+    <circle cx="0" cy="0" r="5" fill="#FCF8FF"/>
+  </g>
 </svg>
